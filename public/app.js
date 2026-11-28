@@ -328,7 +328,7 @@
 
   async function loadReceipts() {
     try {
-      const r = await (await fetch("/api/receipts", { cache: "no-store" })).json();
+      const r = await (await fetch("/api/receipts", { cache: "no-store", signal: AbortSignal.timeout(8000) })).json();
       $("r-count").textContent = String(r.count);
       const ol = $("receipts");
       if (!r.receipts.length) {
@@ -390,7 +390,8 @@
 
   async function poll() {
     try {
-      const res = await fetch("/api/state", { cache: "no-store" });
+      // a request that hangs (the Sprite is mid-rewind) counts as a miss after 6 s
+      const res = await fetch("/api/state", { cache: "no-store", signal: AbortSignal.timeout(6000) });
       if (!res.ok) throw new Error(String(res.status));
       render(await res.json());
       misses = 0;
