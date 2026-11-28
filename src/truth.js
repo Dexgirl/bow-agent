@@ -37,7 +37,8 @@ export async function confess(raw) {
     panicBar: cleanBar(raw.panicBar),
     denialBar: cleanBar(raw.denialBar),
   };
-  const name = `${t.when.replace(/[:.]/g, "-")}-${t.ticker}.md`;
+  // the filename carries ticker + loss so the app can list receipts without opening each file
+  const name = `${t.when.replace(/[:.]/g, "-")}-${t.ticker}-L${Math.abs(t.lossPct).toFixed(1)}.md`;
   const body = confession(t);
 
   if (config.mode !== "live") {
@@ -60,24 +61,43 @@ export async function confess(raw) {
   return name;
 }
 
-// How many timelines has BOW erased? (cached, the page asks often)
-let cache = { at: 0, count: null };
-export async function erasedCount() {
-  if (Date.now() - cache.at < 60000 && cache.count !== null) return cache.count;
-  let count = 0;
+// The receipts: every erased timeline, newest first (cached, the page asks often).
+const NAME_RE = /^(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z)-(.+?)(?:-L(\d+(?:\.\d+)?))?\.md$/;
+function parseName(name) {
+  const m = NAME_RE.exec(name);
+  if (!m) return null;
+  const [, stamp, ticker, loss] = m;
+  const when = stamp.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z$/, "T$1:$2:$3.$4Z");
+  return {
+    ticker: cleanTicker(ticker),
+    when,
+    lossPct: loss ? -Number(loss) : null,
+    url: `https://github.com/${owner}/${repo}/blob/${config.truthBranch}/${config.truthDir}/${encodeURIComponent(name)}`,
+  };
+}
+
+let cache = { at: 0, list: null };
+export async function listConfessions() {
+  if (Date.now() - cache.at < 60000 && cache.list !== null) return cache.list;
+  let names = [];
   try {
     if (config.mode !== "live") {
-      count = (await fs.readdir(path.join(config.dataDir, "dry-truth")).catch(() => [])).length;
+      names = await fs.readdir(path.join(config.dataDir, "dry-truth")).catch(() => []);
     } else {
       const list = await viaConnector(config.githubConnector,
         `/repos/${owner}/${repo}/contents/${config.truthDir}?ref=${encodeURIComponent(config.truthBranch)}`,
         { headers: ghHeaders });
-      count = Array.isArray(list) ? list.filter((f) => f?.name?.endsWith(".md")).length : 0;
+      names = Array.isArray(list) ? list.map((f) => f?.name).filter((n) => typeof n === "string") : [];
     }
   } catch (e) {
-    if (!/HTTP 404/.test(e.message)) log("truth count failed:", e.message);
-    count = cache.count ?? 0;
+    if (!/HTTP 404/.test(e.message)) log("receipts failed:", e.message);
+    if (cache.list) return cache.list;
   }
-  cache = { at: Date.now(), count };
-  return count;
+  const list = names.map(parseName).filter(Boolean).sort((a, b) => (a.when < b.when ? 1 : -1));
+  cache = { at: Date.now(), list };
+  return list;
+}
+
+export async function erasedCount() {
+  return (await listConfessions()).length;
 }

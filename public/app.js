@@ -3,52 +3,104 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const HOOK_AT = 22.0; // "Bow to the undefeated" drops here in the anthem
   const POSES = {
     cocky: ["/img/bow_1_cocky.webp", "BOW, a small robot rapper with cable dreads, arms crossed and looking smug"],
     panic: ["/img/bow_2_panic.webp", "BOW panicking, red ring eyes, hands on his helmet"],
     denial: ["/img/bow_3_denial.webp", "BOW rolling his eyes and shrugging"],
     rewind: ["/img/bow_4_rewind.webp", "BOW with a rewind symbol glowing on his visor, fist up"],
   };
-  const STATUS = {
-    idle: "Waiting for the next top",
-    scouting: "Scouting Solana for the top",
-    holding: "Holding",
-    erasing: "Erasing a loss",
-  };
   const money = (n) => (n == null || !isFinite(n) ? "" :
     new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 4 }).format(n));
   const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  const pctText = (n) => `${n >= 0 ? "+" : ""}${Number(n).toFixed(2)}%`;
   const ago = (iso) => {
     const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-    return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : `${Math.floor(s / 3600)}h`;
+    if (s < 60) return `${s}s ago`;
+    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+    return `${Math.floor(s / 86400)}d ago`;
   };
 
   let state = null;
   let lastBarAt = null;
+  let lastWinKey = null;
   let seenEvents = new Set();
   let firstRender = true;
   let misses = 0;
+  let wasRewinding = false;
+  let soundOn = false;
   let clockTimer = null;
   let speakTimer = null;
-  let voiceOn = false;
 
-  // ---------- BOW's voice (the browser's own speech engine: free, no keys) ----------
+  // ================= navigation =================
+  const VIEWS = ["live", "trades", "receipts", "how"];
+  function route() {
+    const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "live";
+    document.querySelectorAll(".view").forEach((el) => { el.hidden = el.dataset.view !== v; });
+    document.querySelectorAll(".tabs a").forEach((a) => {
+      if (a.dataset.tab === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    if (v === "live") requestAnimationFrame(drawChart);
+    if (v === "receipts") loadReceipts();
+  }
+  window.addEventListener("hashchange", route);
+
+  // ================= sound =================
+  const anthem = $("anthem");
+  const sfx = $("rewind-sfx");
+  anthem.volume = 0.8;
+
+  function setSound(on) {
+    soundOn = on;
+    $("sound").setAttribute("aria-pressed", String(on));
+    $("sound").textContent = on ? "Sound on" : "Sound off";
+    if (!on) { anthem.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); setSpeaking(false); }
+  }
+  function playFrom(t) {
+    if (!soundOn) return;
+    try { anthem.currentTime = t; } catch { /* not loaded yet */ }
+    anthem.play().catch(() => {});
+  }
+  function playRewindSfx() {
+    if (!soundOn) return;
+    anthem.pause();
+    sfx.currentTime = 0;
+    sfx.play().catch(() => {});
+  }
+
+  $("enter-sound").addEventListener("click", () => {
+    $("enter").hidden = true;
+    setSound(true);
+    playFrom(0);
+    if (state?.lastBar) setTimeout(() => sayBar(state.lastBar), 600);
+  });
+  $("enter-quiet").addEventListener("click", () => { $("enter").hidden = true; setSound(false); });
+  $("sound").addEventListener("click", () => setSound(!soundOn));
+  $("play").addEventListener("click", () => {
+    if (anthem.paused) { if (!soundOn) setSound(true); anthem.play().catch(() => {}); } else anthem.pause();
+  });
+  anthem.addEventListener("play", () => { $("play").setAttribute("aria-pressed", "true"); $("play").setAttribute("aria-label", "Pause the anthem"); });
+  anthem.addEventListener("pause", () => { $("play").setAttribute("aria-pressed", "false"); $("play").setAttribute("aria-label", "Play the anthem"); });
+  anthem.addEventListener("timeupdate", () => {
+    $("progress").style.width = anthem.duration ? `${(anthem.currentTime / anthem.duration) * 100}%` : "0";
+  });
+
+  // BOW's voice: the browser's own speech engine (free, nothing leaves the page)
   function pickVoice() {
     const vs = window.speechSynthesis ? speechSynthesis.getVoices() : [];
     const en = vs.filter((v) => /^en/i.test(v.lang));
-    return en.find((v) => /male|daniel|fred|guy|david|mark|google uk english male/i.test(v.name)) || en[0] || null;
+    return en.find((v) => /male|daniel|fred|guy|david|mark|alex/i.test(v.name)) || en[0] || null;
   }
   function setSpeaking(on) {
     document.body.dataset.speaking = on ? "1" : "0";
-    const a = $("anthem");
-    a.volume = on ? 0.25 : 0.85; // duck the anthem under BOW's voice
+    anthem.volume = on ? 0.2 : 0.8; // duck the music under BOW
   }
   function sayBar(text) {
     clearTimeout(speakTimer);
-    if (voiceOn && window.speechSynthesis) {
+    if (soundOn && window.speechSynthesis) {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/\$/g, ""));
+      const u = new SpeechSynthesisUtterance(String(text).replace(/\$/g, ""));
       const v = pickVoice();
       if (v) u.voice = v;
       u.pitch = 0.65;
@@ -59,32 +111,14 @@
       speakTimer = setTimeout(() => setSpeaking(false), 12000);
     } else {
       setSpeaking(true);
-      speakTimer = setTimeout(() => setSpeaking(false), 3600);
+      speakTimer = setTimeout(() => setSpeaking(false), 3200);
     }
   }
-  $("voice").addEventListener("click", () => {
-    voiceOn = !voiceOn;
-    $("voice").setAttribute("aria-pressed", String(voiceOn));
-    $("voice").textContent = voiceOn ? "BOW's voice is on" : "Turn on BOW's voice";
-    if (voiceOn && state?.lastBar) sayBar(state.lastBar);
-    if (!voiceOn && window.speechSynthesis) { speechSynthesis.cancel(); setSpeaking(false); }
-  });
 
-  // ---------- the anthem ----------
-  const anthem = $("anthem");
-  anthem.volume = 0.85;
-  $("play").addEventListener("click", () => {
-    if (anthem.paused) anthem.play().catch(() => {}); else anthem.pause();
-  });
-  anthem.addEventListener("play", () => { $("play").setAttribute("aria-pressed", "true"); $("play").setAttribute("aria-label", "Pause the anthem"); });
-  anthem.addEventListener("pause", () => { $("play").setAttribute("aria-pressed", "false"); $("play").setAttribute("aria-label", "Play the anthem"); });
-  anthem.addEventListener("timeupdate", () => {
-    $("progress").style.width = anthem.duration ? `${(anthem.currentTime / anthem.duration) * 100}%` : "0";
-  });
-
-  // ---------- chart ----------
+  // ================= chart (black screen) =================
   function drawChart() {
     const canvas = $("chart");
+    if (!canvas.offsetParent) return;
     const box = canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(box.width * dpr);
@@ -93,143 +127,223 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, box.width, box.height);
     const p = state?.position;
-    $("chart-empty").hidden = !!(p && p.ticks && p.ticks.length);
-    if (!p || !p.ticks || !p.ticks.length) return;
+    const has = !!(p && p.ticks && p.ticks.length);
+    $("radar").hidden = has;
+    if (!has) return;
 
-    const W = box.width, H = box.height, padL = 8, padR = 74, padT = 14, padB = 22;
-    const ticks = p.ticks;
-    const t0 = ticks[0].t;
+    const W = box.width, H = box.height, padL = 6, padR = 70, padT = 12, padB = 22;
+    const ticks = p.ticks, t0 = ticks[0].t;
     const tEnd = Math.max(ticks[ticks.length - 1].t, t0 + (state.holdSeconds || 120) * 1000);
     const vals = ticks.map((k) => k.p).concat([p.entry, p.panicAt]);
     let lo = Math.min(...vals), hi = Math.max(...vals);
-    const pad = (hi - lo || hi * 0.02) * 0.18;
+    const pad = (hi - lo || hi * 0.02) * 0.2;
     lo -= pad; hi += pad;
     const x = (t) => padL + ((t - t0) / (tEnd - t0)) * (W - padL - padR);
     const y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
 
-    // panic zone wash under the panic line
-    ctx.fillStyle = "rgba(239, 59, 93, 0.06)";
+    // grid
+    ctx.strokeStyle = "#231a38"; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) { const gy = padT + (i / 4) * (H - padT - padB); ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke(); }
+    // danger zone under the panic line
+    ctx.fillStyle = "rgba(255, 90, 120, 0.08)";
     ctx.fillRect(padL, y(p.panicAt), W - padL - padR, H - padB - y(p.panicAt));
 
     const hline = (v, color, label) => {
-      ctx.save();
-      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
       ctx.beginPath(); ctx.moveTo(padL, y(v)); ctx.lineTo(W - padR, y(v)); ctx.stroke();
-      ctx.setLineDash([]); ctx.fillStyle = color; ctx.font = "600 12px " + css("--text");
-      ctx.fillText(label, W - padR + 6, y(v) + 4);
-      ctx.restore();
+      ctx.setLineDash([]); ctx.fillStyle = color; ctx.font = "700 12px system-ui, sans-serif";
+      ctx.fillText(label, W - padR + 8, y(v) + 4); ctx.restore();
     };
-    hline(p.entry, css("--orchid"), "the top");
-    hline(p.panicAt, css("--panic"), "panic");
+    hline(p.entry, "#e46ed6", "the top");
+    hline(p.panicAt, "#ff5a78", "panic");
 
-    // price area + line
     const up = p.last >= p.entry;
-    const lineColor = up ? css("--cyan-deep") : css("--panic");
+    const color = up ? "#3fd6e8" : "#ff5a78";
     const grad = ctx.createLinearGradient(0, padT, 0, H - padB);
-    grad.addColorStop(0, up ? "rgba(63, 214, 232, 0.28)" : "rgba(239, 59, 93, 0.18)");
-    grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    grad.addColorStop(0, up ? "rgba(63, 214, 232, 0.35)" : "rgba(255, 90, 120, 0.3)");
+    grad.addColorStop(1, "rgba(12, 8, 22, 0)");
     ctx.beginPath();
     ticks.forEach((k, i) => (i ? ctx.lineTo(x(k.t), y(k.p)) : ctx.moveTo(x(k.t), y(k.p))));
-    ctx.lineTo(x(ticks[ticks.length - 1].t), H - padB);
-    ctx.lineTo(x(t0), H - padB);
-    ctx.closePath();
+    ctx.lineTo(x(ticks[ticks.length - 1].t), H - padB); ctx.lineTo(x(t0), H - padB); ctx.closePath();
     ctx.fillStyle = grad; ctx.fill();
     ctx.beginPath();
     ticks.forEach((k, i) => (i ? ctx.lineTo(x(k.t), y(k.p)) : ctx.moveTo(x(k.t), y(k.p))));
-    ctx.strokeStyle = lineColor; ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineJoin = "round";
+    ctx.shadowColor = color; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
 
-    // latest price dot
-    const lastK = ticks[ticks.length - 1];
-    ctx.beginPath(); ctx.arc(x(lastK.t), y(lastK.p), 6, 0, Math.PI * 2);
-    ctx.fillStyle = css("--white"); ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = lineColor; ctx.stroke();
+    const last = ticks[ticks.length - 1];
+    ctx.beginPath(); ctx.arc(x(last.t), y(last.p), 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#0c0816"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
 
-    // time axis: seconds since buying
-    ctx.fillStyle = css("--ink-soft"); ctx.font = "12px " + css("--text");
+    ctx.fillStyle = "#8f83a8"; ctx.font = "12px system-ui, sans-serif";
     const secs = Math.round((tEnd - t0) / 1000);
     for (let s = 0; s <= secs; s += 30) ctx.fillText(`${s}s`, x(t0 + s * 1000) - 6, H - 4);
   }
   window.addEventListener("resize", drawChart);
 
-  // ---------- feed ----------
-  function renderFeed(events) {
-    const list = $("feed");
-    if (!events.length) {
-      const li = document.createElement("li");
-      li.className = "feed-empty";
-      li.textContent = "Nothing yet. BOW's next trade will show up here.";
-      list.replaceChildren(li);
-      return;
-    }
-    const now = new Set();
-    list.replaceChildren(...events.map((e) => {
-      const key = `${e.t}|${e.text}`;
-      now.add(key);
-      const li = document.createElement("li");
-      li.className = `k-${e.kind}${!firstRender && !seenEvents.has(key) ? " new" : ""}`;
-      const span = document.createElement("span");
-      span.textContent = e.text;
-      const time = document.createElement("time");
-      time.dateTime = e.t;
-      time.textContent = ago(e.t);
-      li.append(span, time);
-      return li;
-    }));
-    seenEvents = now; // rows that vanished after a rewind are simply gone
+  // ================= step tracker =================
+  function currentStep(s) {
+    const recentWin = s.events?.[0]?.kind === "win" && Date.now() - new Date(s.events[0].t).getTime() < 90000;
+    if (s.phase === "scouting") return { now: 0 };
+    if (s.phase === "holding") return { now: 3 };
+    if (s.phase === "erasing" || s.mood === "rewind") return { now: 4, result: "bad", label: "Rewind" };
+    if (recentWin) return { now: 4, result: "win", label: "Win" };
+    return { now: -1 };
+  }
+  function renderSteps(s) {
+    const st = currentStep(s);
+    document.querySelectorAll(".steps .step").forEach((el) => {
+      const i = Number(el.dataset.i);
+      el.classList.toggle("done", st.now >= 0 && i < st.now);
+      el.classList.toggle("now", i === st.now && !st.result);
+      el.classList.toggle("win", i === 4 && st.result === "win");
+      el.classList.toggle("bad", i === 4 && st.result === "bad");
+    });
+    document.querySelectorAll(".steps .flow").forEach((el, i) => {
+      el.classList.toggle("on", st.now > i);
+      el.classList.toggle("bad", st.result === "bad");
+    });
+    $("result-label").textContent = st.label || "Win or rewind";
   }
 
-  // ---------- rewind overlay ----------
-  function showRewind(on) {
-    const el = $("rewind");
-    if (on === !el.hidden) return;
-    el.hidden = !on;
-    clearInterval(clockTimer);
-    if (on) {
-      let t = Date.now();
-      clockTimer = setInterval(() => { t -= 37000; $("rewind-clock").textContent = new Date(t).toISOString().slice(11, 19); }, 50);
-    }
-  }
-
-  // ---------- render everything ----------
-  function render(s) {
-    state = s;
+  // ================= views =================
+  function renderLive(s) {
     document.body.dataset.mood = s.mood;
     document.body.dataset.phase = s.phase;
     const [src, alt] = POSES[s.mood] || POSES.cocky;
     const img = $("pose");
     if (!img.src.endsWith(src)) { img.src = src; img.alt = alt; }
 
-    $("bar").textContent = s.lastBar || "";
     if (s.lastBarAt && s.lastBarAt !== lastBarAt) {
+      $("bar").textContent = s.lastBar || "";
+      const b = document.querySelector(".bubble");
+      b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
       if (lastBarAt !== null) sayBar(s.lastBar);
       lastBarAt = s.lastBarAt;
+    } else if (lastBarAt === null) {
+      $("bar").textContent = s.lastBar || "";
     }
 
-    const st = $("status");
-    st.dataset.state = s.phase;
-    $("status-text").textContent = s.phase === "holding" && s.position ? `Holding $${s.position.ticker}` : (STATUS[s.phase] || "Live");
-
-    $("wins").textContent = String(s.wins);
-    $("bankroll").textContent = usd0.format(s.bankrollUsd);
-
+    renderSteps(s);
     const p = s.position;
     $("c-ticker").textContent = p ? `$${p.ticker}` : "No trade right now";
     $("c-price").textContent = p ? money(p.last) : "";
-    const pnl = p ? Number(p.pnlPct) || 0 : null;
-    $("c-pnl").textContent = p ? `${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}%` : "";
-    $("c-pnl").className = `pnl ${pnl == null ? "" : pnl >= 0 ? "up" : "down"}`;
+    $("c-pnl").textContent = p ? pctText(p.pnlPct) : "";
+    $("c-pnl").className = `pnl ${p ? (p.pnlPct >= 0 ? "up" : "down") : ""}`;
+    $("radar-text").textContent = s.phase === "scouting" ? "Scouting Solana for the top…" : "Waiting for BOW's next trade";
     const held = p ? (Date.now() - new Date(p.openedAt).getTime()) / 1000 : 0;
-    $("hold-bar").style.width = p ? `${Math.min(100, (held / (s.holdSeconds || 120)) * 100)}%` : "0";
+    const hold = s.holdSeconds || 120;
+    $("hold-bar").style.width = p ? `${Math.min(100, (held / hold) * 100)}%` : "0";
+    $("countdown").textContent = p ? `Sells in ${Math.max(0, Math.ceil(hold - held))}s` : "";
     drawChart();
 
-    renderFeed(s.events || []);
+    $("wins").textContent = String(s.wins);
+    $("n-trade").textContent = p ? pctText(p.pnlPct) : "–";
+    $("n-trade").className = p ? (p.pnlPct >= 0 ? "up" : "down") : "";
+    $("n-bank").textContent = usd0.format(s.bankrollUsd);
+  }
+
+  function renderTrades(s) {
+    const list = $("feed");
+    const events = s.events || [];
+    if (!events.length) {
+      const li = document.createElement("li"); li.className = "empty"; li.textContent = "Nothing yet. BOW's next trade will show up here.";
+      list.replaceChildren(li);
+    } else {
+      const now = new Set();
+      list.replaceChildren(...events.map((e) => {
+        const key = `${e.t}|${e.text}`; now.add(key);
+        const li = document.createElement("li");
+        li.className = `k-${e.kind}${!firstRender && !seenEvents.has(key) ? " new" : ""}`;
+        const span = document.createElement("span"); span.textContent = e.text;
+        const time = document.createElement("time"); time.dateTime = e.t; time.textContent = ago(e.t);
+        li.append(span, time);
+        return li;
+      }));
+      seenEvents = now; // rows that vanished after a rewind are simply gone
+    }
+    const wl = $("wins-list");
+    const hist = s.history || [];
+    if (!hist.length) {
+      const li = document.createElement("li"); li.className = "empty"; li.textContent = "No wins yet. He's due one.";
+      wl.replaceChildren(li);
+    } else {
+      wl.replaceChildren(...hist.slice(0, 12).map((h) => {
+        const li = document.createElement("li");
+        const b = document.createElement("b"); b.textContent = `$${h.ticker}`;
+        const g = document.createElement("span"); g.className = "gain"; g.textContent = pctText(h.pnlPct);
+        const t = document.createElement("time"); t.dateTime = h.at || ""; t.textContent = h.at ? ago(h.at) : "";
+        const right = document.createElement("span"); right.append(g, " ", t);
+        li.append(b, right);
+        return li;
+      }));
+    }
+  }
+
+  function renderHow(s) {
     $("s-rounds").textContent = String(s.totalRounds ?? 0);
     $("s-erased").textContent = String(s.erasedTimelines ?? 0);
     $("s-wins").textContent = String(s.wins);
-    if (typeof s.truthUrl === "string" && s.truthUrl.startsWith("https://github.com/")) $("truth").href = s.truthUrl;
-    document.querySelector(".player").hidden = !s.hasAnthem;
+    $("tab-count").textContent = String(s.erasedTimelines ?? 0);
+  }
 
-    showRewind(s.mood === "rewind");
+  async function loadReceipts() {
+    try {
+      const r = await (await fetch("/api/receipts", { cache: "no-store" })).json();
+      $("r-count").textContent = String(r.count);
+      const ol = $("receipts");
+      if (!r.receipts.length) {
+        const li = document.createElement("li"); li.className = "empty"; li.textContent = "No losses yet. Give him time.";
+        ol.replaceChildren(li); return;
+      }
+      ol.replaceChildren(...r.receipts.map((x) => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        if (typeof x.url === "string" && x.url.startsWith("https://github.com/")) a.href = x.url;
+        a.target = "_blank"; a.rel = "noopener noreferrer";
+        const b = document.createElement("b"); b.textContent = `$${x.ticker}`;
+        const loss = document.createElement("span"); loss.className = "loss"; loss.textContent = x.lossPct == null ? "loss" : pctText(x.lossPct);
+        const t = document.createElement("time"); t.dateTime = x.when; t.textContent = `Rewound ${ago(x.when)}`;
+        const open = document.createElement("span"); open.className = "open"; open.textContent = "Read it";
+        a.append(b, loss, t, open);
+        li.append(a);
+        return li;
+      }));
+    } catch { /* try again next time the tab opens */ }
+  }
+
+  // ================= rewind overlay =================
+  function showRewind(on) {
+    const el = $("rewind");
+    if (on === !el.hidden) return;
+    el.hidden = !on;
+    clearInterval(clockTimer);
+    if (on) {
+      playRewindSfx();
+      let t = Date.now();
+      clockTimer = setInterval(() => { t -= 37000; $("rewind-clock").textContent = new Date(t).toISOString().slice(11, 19); }, 50);
+    }
+  }
+
+  function render(s) {
+    state = s;
+    renderLive(s);
+    renderTrades(s);
+    renderHow(s);
+
+    const rewinding = s.mood === "rewind";
+    showRewind(rewinding);
+    if (wasRewinding && !rewinding) { playFrom(HOOK_AT); loadReceipts(); } // back from the rewind: "Bow to the undefeated"
+    wasRewinding = rewinding;
+
+    const top = s.events?.[0];
+    if (top?.kind === "win") {
+      const key = `${top.t}|${top.text}`;
+      if (lastWinKey !== null && key !== lastWinKey) playFrom(HOOK_AT);
+      lastWinKey = key;
+    } else if (lastWinKey === null) {
+      lastWinKey = "";
+    }
     firstRender = false;
   }
 
@@ -241,13 +355,12 @@
       misses = 0;
     } catch {
       misses += 1;
-      if (misses >= 2) { // the Sprite is restarting after a restore: that IS the rewind
-        showRewind(true);
-        $("status").dataset.state = "erasing";
-        $("status-text").textContent = "Rewinding time";
-      }
+      if (misses >= 2) { showRewind(true); wasRewinding = true; } // the Sprite is restarting: that IS the rewind
     }
     setTimeout(poll, misses ? 1500 : 2000);
   }
+
+  route();
   poll();
+  setInterval(() => { if (!$("view-receipts").hidden) loadReceipts(); }, 30000);
 })();

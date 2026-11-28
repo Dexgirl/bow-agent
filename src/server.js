@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
 import { loadState, publicView } from "./state.js";
-import { erasedCount } from "./truth.js";
+import { erasedCount, listConfessions } from "./truth.js";
 import { onBoot, runRound } from "./trader.js";
 import { log, sleep } from "./util.js";
 
@@ -57,6 +57,11 @@ async function handle(req, res) {
       hasAnthem: routes.has("/audio/anthem.mp3"),
     });
     return send(res, 200, body, "application/json; charset=utf-8", { "cache-control": "no-store" });
+  }
+  if (url.pathname === "/api/receipts") {
+    const list = (await listConfessions()).slice(0, 60);
+    return send(res, 200, JSON.stringify({ count: (await listConfessions()).length, receipts: list }),
+      "application/json; charset=utf-8", { "cache-control": "no-store" });
   }
   if (url.pathname === "/healthz") return send(res, 200, "ok");
 

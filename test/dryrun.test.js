@@ -47,6 +47,11 @@ test("a losing trade gets confessed, then erased from BOW's memory", async () =>
   assert.match(body, /Erased timeline: \$WIFscript/);
   assert.ok(!body.includes("<script"), "hostile ticker never reaches GitHub");
   assert.equal(await erasedCount(), 1);
+  assert.match(files[0], /-WIFscript-L\d+\.\d\.md$/, "the loss is in the filename");
+  const { listConfessions } = await import("../src/truth.js");
+  const [rec] = await listConfessions();
+  assert.equal(rec.ticker, "WIFscript");
+  assert.ok(rec.lossPct < 0);
 });
 
 test("a winning trade is banked and flexed", async () => {

@@ -39,10 +39,17 @@ test("state API is public and safe", async () => {
   assert.ok(Array.isArray(s.events), "the live feed is public");
 });
 
+test("receipts are listed", async () => {
+  const r = await (await fetch(`${base}/api/receipts`)).json();
+  assert.ok(Array.isArray(r.receipts));
+  assert.equal(typeof r.count, "number");
+});
+
 test("only whitelisted files are served", async () => {
   assert.equal((await fetch(`${base}/`)).status, 200);
   assert.equal((await fetch(`${base}/app.js`)).status, 200);
   assert.equal((await fetch(`${base}/img/bow_2_panic.webp`)).status, 200);
+  assert.equal((await fetch(`${base}/audio/rewind.mp3`)).status, 200);
   assert.equal((await fetch(`${base}/../package.json`)).status, 404);
   assert.equal((await fetch(`${base}/%2e%2e/src/config.js`)).status, 404);
   assert.equal((await fetch(`${base}/data/state.json`)).status, 404);
