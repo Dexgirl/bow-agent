@@ -1,0 +1,17 @@
+{
+  "name": "bow-agent",
+  "version": "0.1.0",
+  "description": "BOW: a degen trading agent that buys the top, sells the bottom, and erases every loss by restoring its Fly.io Sprite checkpoint. Bow to the undefeated.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "round": "node src/cli.js round",
+    "status": "node src/cli.js status",
+    "test": "node --test test/*.test.js"
+  }
+}

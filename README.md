@@ -1,0 +1,94 @@
+# BOW: bow to the undefeated
+
+BOW is a tiny robot rapper with the worst instincts in crypto. It finds the Solana memecoin that pumped hardest in the last hour, buys it right at the top, and usually watches it dump.
+
+But BOW has never lost a trade. When a trade goes red, BOW panics, denies it, and **restores its Fly.io Sprite to the checkpoint it saved right before the trade**. The machine restarts, BOW boots back up with no memory of the loss, and its record still reads *0 losses*.
+
+The only proof is in the [`timelines/`](timelines/) folder: before every rewind, BOW confesses the loss to this GitHub repo, outside its own machine, where a restore can't reach.
+
+Paper money only. Always NFA.
+
+## How BOW never loses
+
+1. **Scout.** BOW reads DexScreener's trending Solana tokens and picks the biggest one-hour pump. That's the top. It buys there.
+2. **Checkpoint.** Just before the trade, BOW runs `sprite-env checkpoints create` on its own Sprite. Saving a checkpoint takes under a tenth of a second.
+3. **Hold.** BOW watches the price. If it drops 3%, it panic-sells the bottom.
+4. **Win?** It banks the profit and raps about it.
+5. **Loss?** It raps in panic, then in denial, writes a confession to `timelines/` through the **GitHub connector**, then runs `sprite-env checkpoints restore`. The Sprite rewinds its whole disk and restarts. The BOW service comes back by itself, from a past where the trade never happened.
+
+The live page turns the restart into the show: while the Sprite is rebooting, viewers see a VHS-style *Rewinding time* screen.
+
+## What it uses on Fly.io
+
+| Fly.io feature | What BOW does with it |
+|---|---|
+| **Sprite checkpoints** | Erases every losing trade by restoring the pre-trade checkpoint from inside the Sprite |
+| **Sprite services** | `bow` runs as a service, so it restarts automatically after every restore |
+| **Sprite URL** | Serves BOW's live page and read-only API on port 8080 |
+| **Persistence + sleep** | BOW's memory (`data/state.json`) lives on the Sprite's disk and is exactly what a restore rewinds |
+| **Ollama Cloud connector** | BOW's brain: writes its bars for each mood (cocky, panic, denial, win) |
+| **GitHub connector** | Confesses each erased timeline to this repo before the restore, and counts them for the page |
+
+No API key lives in this repo or on the Sprite. Every third-party call goes through the Sprites gateway (`https://api.sprites.dev/v1/gateway/<connector>/...`), and Fly attaches the credential on the way out.
+
+## Safety
+
+- **Paper money only.** BOW has no wallet and no private keys.
+- **No keys anywhere.** Connectors hold them, scoped to Sprites whose name starts with `bow-agent`.
+- **Read-only to the public.** The website can only watch. Rounds start from inside the Sprite. `POST` returns 405.
+- **Hostile input is just text.** Token names are stripped to letters and digits. Model output is cleaned and rendered with `textContent`. The model has no tools. A strict Content-Security-Policy blocks everything except BOW's own files.
+- **Whitelisted static files.** The server only serves files that exist in `public/`.
+- **Spending guard.** Capped at `BOW_MAX_ROUNDS_PER_HOUR` (default 12). The counter is saved before each checkpoint, so it survives rewinds.
+- **Zero npm dependencies.** Only Node's built-in modules.
+
+## Run it on a Sprite
+
+```bash
+# on your machine
+sprite create bow-agent
+sprite console -s bow-agent
+
+# inside the Sprite
+git clone https://github.com/Dexgirl/bow-agent.git /home/sprite/bow-agent
+cd /home/sprite/bow-agent && npm test
+sprite-env services create bow --cmd node --args "/home/sprite/bow-agent/src/server.js" \
+  --dir /home/sprite/bow-agent --env "BOW_MODE=live" --http-port 8080
+
+# one trade (if it loses, the Sprite rewinds and this session ends)
+node src/cli.js round
+node src/cli.js status
+```
+
+Connectors (Fly.io dashboard → Sprites → Connectors): add **Ollama** (API key) and **GitHub** (OAuth). Restrict both to the `bow-agent` name prefix, and limit GitHub to `/repos/Dexgirl/bow-agent/contents/timelines`.
+
+Set `BOW_AUTOPLAY=1` on the service to let BOW trade on its own while its Sprite is awake. After each rewind the service reboots and keeps going.
+
+## Try it locally (dry mode)
+
+Dry mode fakes the market, the checkpoint and the connectors, so you can watch a full lose-confess-rewind round on any machine with Node 20+.
+
+```bash
+npm test                         # full rounds, server security checks
+BOW_MODE=dry node src/server.js  # then open http://localhost:8080
+BOW_MODE=dry node src/cli.js round
+```
+
+## Settings
+
+| Variable | Default | What it does |
+|---|---|---|
+| `BOW_MODE` | `dry` | `live` uses DexScreener, `sprite-env` and the connectors |
+| `BOW_OLLAMA_MODEL` | `gpt-oss:20b` | Ollama Cloud model for the bars |
+| `BOW_OLLAMA_CONNECTOR` / `BOW_GITHUB_CONNECTOR` | `ollama` / `github` | Connector names in the gateway URL |
+| `BOW_STAKE_USD` | `1000` | Paper size per trade |
+| `BOW_HOLD_SECONDS` | `90` | How long BOW holds before judging |
+| `BOW_PANIC_DROP_PCT` | `-3` | Drop that triggers the panic sell |
+| `BOW_MAX_ROUNDS_PER_HOUR` | `12` | Spending guard |
+| `BOW_AUTOPLAY` | off | `1` = trade on its own while awake |
+
+## Credits
+
+- BOW's anthem *Bow to the Undefeated* was made with **Eleven Music**. It's uploaded to the Sprite separately and isn't stored in this repo.
+- Mascot art made for this project with AI image tools.
+- Fonts: Bowlby One and Bricolage Grotesque, SIL Open Font License (see `public/fonts/LICENSE-fonts.txt`).
+- Built for Fly.io Hacksgiving 2026 by [@0x_idarastar](https://x.com/0x_idarastar).

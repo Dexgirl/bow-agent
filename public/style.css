@@ -1,0 +1,288 @@
+@font-face {
+  font-family: "Bowlby One";
+  src: url("/fonts/bowlby-one.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-grotesque.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --paper: #ffffff;
+  --ink: #24123f;          /* aubergine, not black */
+  --ink-soft: #5b4a78;
+  --stage: #b07ed6;        /* BOW's lavender */
+  --bubblegum: #ff6fb5;
+  --visor-cyan: #3fd6e8;
+  --up: #128a9a;
+  --down: #e5303f;
+  --display: "Bowlby One", "Arial Black", system-ui, sans-serif;
+  --text: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.wrap {
+  display: grid;
+  grid-template-columns: minmax(320px, 44vw) 1fr;
+  min-height: 100vh;
+}
+
+/* ---------- the stage: BOW himself ---------- */
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--stage);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  padding: 1.5rem 1.5rem 1.75rem;
+  transition: background-color 400ms ease;
+  overflow: hidden;
+}
+.wordmark {
+  justify-self: start;
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 2.25rem;
+  line-height: 1;
+  color: var(--paper);
+  letter-spacing: 0.02em;
+}
+.bot {
+  position: relative;
+  margin: 0;
+  align-self: center;
+  width: min(100%, 34rem);
+}
+.bot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 1.5rem 1.25rem rgba(36, 18, 63, 0.25));
+}
+.tagline {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.125rem;
+  color: var(--paper);
+}
+
+/* the "mic": an equaliser glowing low on the visor while BOW raps */
+.mic {
+  position: absolute;
+  left: 47.5%;
+  top: 37.5%;
+  width: 15%;
+  height: 6%;
+  display: flex;
+  gap: 8%;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.mic i {
+  display: block;
+  width: 12%;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--visor-cyan);
+  box-shadow: 0 0 0.6rem var(--visor-cyan);
+  transform-origin: center;
+  transform: scaleY(0.25);
+}
+body[data-speaking="1"] .mic { opacity: 1; }
+body[data-speaking="1"] .mic i { animation: eq 520ms ease-in-out infinite alternate; }
+.mic i:nth-child(2) { animation-delay: -120ms !important; }
+.mic i:nth-child(3) { animation-delay: -300ms !important; }
+.mic i:nth-child(4) { animation-delay: -60ms !important; }
+.mic i:nth-child(5) { animation-delay: -240ms !important; }
+@keyframes eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+
+/* moods recolour the stage */
+body[data-mood="panic"] .stage { background: #ff5a6e; }
+body[data-mood="panic"] .bot img { animation: shake 180ms linear infinite; }
+body[data-mood="denial"] .stage { background: #a99fbb; }
+body[data-mood="rewind"] .stage { background: var(--ink); }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px) rotate(-0.6deg); }
+  75% { transform: translateX(3px) rotate(0.6deg); }
+}
+
+/* ---------- the mic drop: what BOW is saying and doing ---------- */
+.mic-drop {
+  padding: clamp(2rem, 6vw, 5.5rem) clamp(1.5rem, 5vw, 5rem) 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  max-width: 54rem;
+}
+.bar {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(1.85rem, 3.6vw, 3.5rem);
+  line-height: 1.06;
+  max-width: 18ch;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+body[data-mood="panic"] .bar { color: var(--down); }
+body[data-mood="denial"] .bar { color: var(--ink-soft); }
+
+.trade-head { margin: 0 0 0.5rem; font-size: 1.25rem; }
+.trade-head strong { font-family: var(--display); font-weight: 400; }
+.trade-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.5rem;
+  margin: 0;
+}
+.trade-nums dt { font-size: 0.875rem; color: var(--ink-soft); }
+.trade-nums dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#t-pnl.up { color: var(--up); }
+#t-pnl.down { color: var(--down); }
+.scouting { margin: 0; color: var(--ink-soft); }
+
+.record {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  border-top: 3px solid var(--ink);
+  padding-top: 1rem;
+}
+/* the zero has been... adjusted */
+.record .zero {
+  font-family: var(--display);
+  font-weight: 400;
+  text-shadow: 2px 0 var(--bubblegum), -2px 0 var(--visor-cyan);
+}
+
+.history {
+  list-style: none;
+  margin: -1rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.history li strong { color: var(--ink); }
+
+.anthem {
+  align-self: start;
+  font: inherit;
+  font-weight: 700;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.75rem 1.4rem;
+  cursor: pointer;
+}
+.anthem:hover { background: #3a2160; }
+.anthem[aria-pressed="true"] { background: var(--bubblegum); color: var(--ink); }
+
+a { color: var(--ink); text-decoration-color: var(--bubblegum); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--visor-cyan); }
+:focus-visible { outline: 3px solid var(--visor-cyan); outline-offset: 3px; border-radius: 4px; }
+
+/* the truth lives in the fine print */
+.fine-print {
+  margin-top: auto;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+  max-width: 62ch;
+}
+.fine-print p { margin: 0.25rem 0; }
+.fine-print #erased { font-weight: 700; color: var(--ink); }
+.how { margin: 0.75rem 0; padding-left: 1.25rem; }
+.how li { margin: 0.15rem 0; }
+
+/* ---------- the one big moment: rewinding time ---------- */
+.rewind {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background:
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 4px),
+    var(--ink);
+  color: var(--paper);
+  text-align: center;
+  overflow: hidden;
+}
+.rewind[hidden] { display: none; }
+.rewind::after { /* the tracking band rolling up the screen */
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 18vh;
+  background: linear-gradient(to bottom, transparent, rgba(63, 214, 232, 0.18), rgba(255, 111, 181, 0.18), transparent);
+  animation: track 1.1s linear infinite;
+}
+@keyframes track { from { top: 110%; } to { top: -20%; } }
+.rewind-inner { position: relative; z-index: 1; padding: 1.5rem; }
+.rewind-icon {
+  display: block;
+  margin: 0 auto;
+  width: clamp(5rem, 14vw, 10rem);
+  height: auto;
+  fill: var(--paper);
+  filter: drop-shadow(4px 0 0 var(--bubblegum)) drop-shadow(-4px 0 0 var(--visor-cyan));
+}
+.rewind-text {
+  margin: 0.5rem 0 0;
+  font-family: var(--display);
+  font-size: clamp(2.25rem, 8vw, 6rem);
+  line-height: 1;
+  text-shadow: 3px 0 var(--bubblegum), -3px 0 var(--visor-cyan);
+  animation: jitter 140ms steps(2) infinite;
+}
+@keyframes jitter { 50% { transform: translateX(2px) skewX(-2deg); } }
+.rewind-clock {
+  margin: 1rem 0 0;
+  font-size: clamp(1.25rem, 3vw, 2rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--visor-cyan);
+}
+.rewind-note { margin: 0.75rem 0 0; opacity: 0.8; }
+
+/* ---------- small screens: BOW on top, words below ---------- */
+@media (max-width: 760px) {
+  .wrap { grid-template-columns: 1fr; }
+  .stage { position: relative; height: auto; min-height: 62vh; }
+  .bot { width: min(78%, 22rem); }
+  .bar { max-width: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  body[data-speaking="1"] .mic i { transform: scaleY(0.7); }
+}
