@@ -28,6 +28,7 @@ The live page turns the restart into the show: while the Sprite is rebooting, vi
 | **Persistence + sleep** | BOW's memory (`data/state.json`) lives on the Sprite's disk and is exactly what a restore rewinds |
 | **Ollama Cloud connector** | BOW's brain: writes its bars for each mood (cocky, panic, denial, win) |
 | **Custom API connector → GitHub** | Confesses each erased timeline to this repo before the restore, and counts them for the page |
+| **Custom API connector → ElevenLabs** | BOW's voice: each bar becomes a v3 voice clip with emotion tags (`[laughs]`, `[gasps]`, `[sighs]`), cached on the Sprite's disk |
 
 No API key lives in this repo or on the Sprite. Every third-party call goes through the Sprites gateway (`https://api.sprites.dev/v1/gateway/<connector>/...`), and Fly attaches the credential on the way out.
 
@@ -38,7 +39,7 @@ No API key lives in this repo or on the Sprite. Every third-party call goes thro
 - **Read-only to the public.** The website can only watch. Rounds start from inside the Sprite. `POST` returns 405.
 - **Hostile input is just text.** Token names are stripped to letters and digits. Model output is cleaned and rendered with `textContent`. The model has no tools. A strict Content-Security-Policy blocks everything except BOW's own files.
 - **Whitelisted static files.** The server only serves files that exist in `public/`.
-- **Spending guard.** Capped at `BOW_MAX_ROUNDS_PER_HOUR` (default 12). The counter is saved before each checkpoint, so it survives rewinds.
+- **Spending guard.** Capped at `BOW_MAX_ROUNDS_PER_HOUR` (default 10) and `BOW_VOICE_MAX_PER_HOUR` voice clips (default 40). The counter is saved before each checkpoint, so it survives rewinds.
 - **Zero npm dependencies.** Only Node's built-in modules.
 
 ## Run it on a Sprite
@@ -53,7 +54,7 @@ git clone https://github.com/Dexgirl/bow-agent.git /home/sprite/bow-agent
 cd /home/sprite/bow-agent && npm test
 sprite-env services create bow --cmd node --args "/home/sprite/bow-agent/src/server.js" \
   --dir /home/sprite/bow-agent --http-port 8080 \
-  --env "BOW_MODE=live,BOW_OLLAMA_CONNECTOR=ollama/<connection-id>,BOW_GITHUB_CONNECTOR=custom_api/<connection-id>"
+  --env "BOW_MODE=live,BOW_OLLAMA_CONNECTOR=ollama/<connection-id>,BOW_GITHUB_CONNECTOR=custom_api/<connection-id>,BOW_VOICE_CONNECTOR=custom_api/<connection-id>,BOW_AUTOPLAY=1"
 
 # one trade (if it loses, the Sprite rewinds and this session ends)
 node src/cli.js round
@@ -61,6 +62,8 @@ node src/cli.js status
 ```
 
 Connectors (Fly.io dashboard → Sprites → Connectors): add **Ollama** (API key) and a **Custom API** connector for GitHub (base URL `https://api.github.com`, header `Authorization: Bearer <token>`) using a fine-grained token that can only write *Contents* of this one repo. That's far less power than GitHub's OAuth connector, which asks for every repo. Restrict both to the `bow-agent` name prefix. Each connector's **API Usage** box shows its gateway path, `<provider>/<connection-id>`: that's the value for `BOW_OLLAMA_CONNECTOR` / `BOW_GITHUB_CONNECTOR`. The connection id isn't a secret; the gateway decides access by which Sprite is calling.
+
+For the voice, add another **Custom API** connector: base URL `https://api.elevenlabs.io`, custom header `xi-api-key`, with an ElevenLabs key restricted to Text to Speech and a credit limit. (Fly's built-in ElevenLabs connector doesn't allow text-to-speech.) Without it BOW still raps, just silently.
 
 Set `BOW_AUTOPLAY=1` on the service to let BOW trade on its own while its Sprite is awake. After each rewind the service reboots and keeps going.
 
@@ -85,12 +88,17 @@ BOW_MODE=dry node src/cli.js round
 | `BOW_STAKE_USD` | `1000` | Paper size per trade |
 | `BOW_HOLD_SECONDS` | `120` | How long BOW holds before judging |
 | `BOW_PANIC_DROP_PCT` | `-3` | Drop that triggers the panic sell |
-| `BOW_MAX_ROUNDS_PER_HOUR` | `12` | Spending guard |
+| `BOW_MAX_ROUNDS_PER_HOUR` | `10` | Spending guard |
 | `BOW_AUTOPLAY` | off | `1` = trade on its own while awake |
+| `BOW_AUTOPLAY_GAP_SECONDS` | `60` | Pause between autoplay trades |
+| `BOW_VOICE_CONNECTOR` | none | Gateway path of the ElevenLabs Custom API connector |
+| `BOW_VOICE_ID` | `pNInz6obpgDQGcFmaJgB` | ElevenLabs voice for BOW |
+| `BOW_VOICE_MODEL` | `eleven_v3` | v3 reads the emotion tags |
+| `BOW_VOICE_MAX_PER_HOUR` | `40` | Voice spending guard |
 
 ## Credits
 
-- BOW's anthem *Bow to the Undefeated* (`public/audio/anthem.mp3`) was made with **Eleven Music**.
+- BOW's anthem *Bow to the Undefeated* (`public/audio/anthem.mp3`) was made with **Eleven Music**. BOW's voice is ElevenLabs text-to-speech.
 - Mascot art made for this project with AI image tools.
 - Fonts: Bowlby One and Bricolage Grotesque, SIL Open Font License (see `public/fonts/LICENSE-fonts.txt`).
 - Built for Fly.io Hacksgiving 2026 by [@0x_idarastar](https://x.com/0x_idarastar).

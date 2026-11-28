@@ -53,6 +53,8 @@ test("only whitelisted files are served", async () => {
   assert.equal((await fetch(`${base}/../package.json`)).status, 404);
   assert.equal((await fetch(`${base}/%2e%2e/src/config.js`)).status, 404);
   assert.equal((await fetch(`${base}/data/state.json`)).status, 404);
+  assert.equal((await fetch(`${base}/voice/../state.json`)).status, 404);
+  assert.equal((await fetch(`${base}/voice/0123456789abcdef.mp3`)).status, 404);
 });
 
 test("nobody on the internet can make BOW trade", async () => {

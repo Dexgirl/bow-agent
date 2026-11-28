@@ -8,6 +8,7 @@ import { config } from "./config.js";
 import { loadState, publicView } from "./state.js";
 import { erasedCount, listConfessions } from "./truth.js";
 import { onBoot, runRound } from "./trader.js";
+import { voiceFile } from "./voice.js";
 import { log, sleep } from "./util.js";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -52,6 +53,8 @@ async function handle(req, res) {
     const s = await loadState();
     const body = JSON.stringify({
       ...publicView(s),
+      autoplay: autoplayOn,
+      nextRoundAt,
       erasedTimelines: await erasedCount(),
       truthUrl: `https://github.com/${config.truthRepo}/tree/${config.truthBranch}/${config.truthDir}`,
       hasAnthem: routes.has("/audio/anthem.mp3"),
@@ -65,6 +68,15 @@ async function handle(req, res) {
   }
   if (url.pathname === "/healthz") return send(res, 200, "ok");
 
+  // BOW's voice clips (only exact hash-named mp3s from data/voice)
+  if (url.pathname.startsWith("/voice/")) {
+    const f = voiceFile(url.pathname.slice("/voice/".length));
+    if (!f || !fs.existsSync(f)) return send(res, 404, "not found");
+    res.writeHead(200, { "content-type": "audio/mpeg", "cache-control": "public, max-age=86400", ...SECURITY_HEADERS });
+    if (req.method === "HEAD") return res.end();
+    return fs.createReadStream(f).on("error", () => res.end()).pipe(res);
+  }
+
   const file = routes.get(url.pathname);
   if (!file) return send(res, 404, "not found");
   const type = TYPES[path.extname(file)] || "application/octet-stream";
@@ -76,13 +88,16 @@ async function handle(req, res) {
 // Optional: BOW trades on its own while the Sprite is awake (BOW_AUTOPLAY=1).
 // After every erase the Sprite restarts, this service boots again, and the
 // loop picks up from the rewound state. Capped by BOW_MAX_ROUNDS_PER_HOUR.
+const autoplayOn = process.env.BOW_AUTOPLAY === "1";
+let nextRoundAt = null; // shown on the page as "Next trade in 42s"
 async function autoplay() {
-  const gap = Number(process.env.BOW_AUTOPLAY_GAP_SECONDS || 120) * 1000;
-  await sleep(15000);
+  const gap = Number(process.env.BOW_AUTOPLAY_GAP_SECONDS || 60) * 1000;
+  const wait = async (ms) => { nextRoundAt = new Date(Date.now() + ms).toISOString(); await sleep(ms); nextRoundAt = null; };
+  await wait(20000);
   for (;;) {
     const r = await runRound();
     log("autoplay round:", r.result);
-    await sleep(r.result === "rate-limited" ? 5 * 60000 : gap);
+    await wait(r.result === "rate-limited" ? 5 * 60000 : gap);
   }
 }
 
@@ -93,5 +108,5 @@ server.listen(config.port, async () => {
   log(`BOW listening on :${config.port} (${config.mode} mode)`);
   try { await onBoot(); } catch (e) { log("boot:", e.message); }
   routes = buildRoutes(); // pick up an anthem uploaded after deploy
-  if (process.env.BOW_AUTOPLAY === "1") autoplay();
+  if (autoplayOn) autoplay();
 });

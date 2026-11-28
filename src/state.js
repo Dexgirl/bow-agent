@@ -16,6 +16,7 @@ export function freshState() {
     position: null, // { ticker, address, entry, sizeUsd, openedAt, last, pnlPct, ticks: [{t, p}] }
     lastBar: "Undefeated. Bow down.",
     lastBarAt: null,
+    lastVoice: null, // "/voice/<hash>.mp3" for the current bar, if BOW's voice is on
     history: [], // recent WINS only
     events: [], // the live feed, newest first. Rewound with everything else on an erase.
     roundsStarted: [], // timestamps, for the hourly rate limit
@@ -77,6 +78,7 @@ export function publicView(s) {
       : null,
     lastBar: s.lastBar,
     lastBarAt: s.lastBarAt,
+    lastVoice: s.lastVoice || null,
     history: s.history.slice(0, 10),
     events: (s.events || []).slice(0, 25),
     totalRounds: s.totalRounds || 0,

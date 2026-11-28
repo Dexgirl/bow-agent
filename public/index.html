@@ -11,18 +11,30 @@
 </head>
 <body data-mood="cocky" data-phase="idle" data-step="-1">
 
-  <!-- welcome: one tap unlocks sound (browsers require it) -->
+  <!-- welcome: a VHS tape that's been rewound one too many times. One tap unlocks sound. -->
   <div id="enter" class="enter" role="dialog" aria-modal="true" aria-labelledby="enter-title">
+    <p class="osd osd-tl" aria-hidden="true"><span class="osd-blink">◀◀</span> REW</p>
+    <p class="osd osd-tr" aria-hidden="true">BOW TAPE 01</p>
     <div class="enter-inner">
-      <img class="enter-bot float" src="/img/bow_1_cocky.webp" width="710" height="902" alt="">
-      <h1 id="enter-title" class="enter-title">BOW</h1>
-      <p class="enter-line">The trading agent that has never lost.</p>
-      <p class="enter-sub">He buys the top, sells the bottom, then rewinds time so the loss never happened.</p>
+      <img class="enter-bot" src="/img/bow_4_rewind.webp" width="710" height="902" alt="">
+      <h1 id="enter-title" class="enter-title"><span class="ln"><span id="e-trades">0</span> trades.</span> <span class="ln"><span class="e-zero">0</span> losses.</span></h1>
+      <p id="e-line" class="enter-line">Not one. Not in this timeline.</p>
+      <p class="enter-hint">He buys the top. He sells the bottom. He rewinds the rest.</p>
       <div class="enter-actions">
-        <button id="enter-sound" class="btn btn-primary" type="button">Enter with sound</button>
-        <button id="enter-quiet" class="btn btn-ghost" type="button">Enter quietly</button>
+        <button id="enter-sound" class="vcr-btn" type="button"><span aria-hidden="true">▶</span> Press play</button>
+        <button id="enter-quiet" class="vcr-btn vcr-ghost" type="button">Watch muted</button>
       </div>
     </div>
+    <p id="e-clock" class="osd osd-bl" aria-hidden="true">00:00:00</p>
+    <p class="osd osd-br" aria-hidden="true">SP</p>
+  </div>
+
+  <!-- the whole page reacts to how BOW feels about the market -->
+  <div id="fx" class="fx" aria-hidden="true">
+    <div class="vignette"></div>
+    <div class="tape tape-top"><span>PANIC ⚠ SELL THE BOTTOM ⚠ IT'S OVER ⚠ PANIC ⚠ SELL THE BOTTOM ⚠ IT'S OVER ⚠ PANIC ⚠ SELL THE BOTTOM ⚠ IT'S OVER ⚠ </span></div>
+    <div class="tape tape-bottom"><span>THAT AIN'T ME ⚠ NOT MY TRADE ⚠ NEVER HAPPENED ⚠ THAT AIN'T ME ⚠ NOT MY TRADE ⚠ NEVER HAPPENED ⚠ </span></div>
+    <div id="confetti" class="confetti"></div>
   </div>
 
   <header class="topbar">
@@ -183,8 +195,9 @@
       <p class="track-title">Bow to the Undefeated <span class="muted">BOW</span></p>
       <div class="progress"><span id="progress"></span></div>
     </div>
-    <p class="credit">Anthem made with Eleven Music. Paper money only. Always NFA.</p>
-    <audio id="anthem" preload="auto" src="/audio/anthem.mp3"></audio>
+    <p class="credit">Paper money only. <b>ALWAYS NFA</b> <span aria-label="smirk">😏</span></p>
+    <audio id="anthem" preload="auto" loop src="/audio/anthem.mp3"></audio>
+    <audio id="voice" preload="auto"></audio>
     <audio id="rewind-sfx" preload="auto" src="/audio/rewind.mp3"></audio>
   </footer>
 

@@ -48,37 +48,60 @@
 
   // ================= sound =================
   const anthem = $("anthem");
+  const voice = $("voice");
   const sfx = $("rewind-sfx");
-  anthem.volume = 0.8;
+  const MUSIC = 0.55, DUCKED = 0.12;
+  anthem.volume = MUSIC;
 
   function setSound(on) {
     soundOn = on;
     $("sound").setAttribute("aria-pressed", String(on));
     $("sound").textContent = on ? "Sound on" : "Sound off";
-    if (!on) { anthem.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); setSpeaking(false); }
+    if (on) { if (anthem.paused) anthem.play().catch(() => {}); }
+    else { anthem.pause(); voice.pause(); setSpeaking(false); }
   }
-  function playFrom(t) {
+  function playFrom(t) { // jump the looping anthem to a moment (the hook)
     if (!soundOn) return;
     try { anthem.currentTime = t; } catch { /* not loaded yet */ }
     anthem.play().catch(() => {});
   }
   function playRewindSfx() {
     if (!soundOn) return;
-    anthem.pause();
+    anthem.pause(); voice.pause();
     sfx.currentTime = 0;
     sfx.play().catch(() => {});
   }
+  function setSpeaking(on) {
+    document.body.dataset.speaking = on ? "1" : "0";
+    anthem.volume = on ? DUCKED : MUSIC; // the beat dips while BOW talks
+  }
+  // BOW's real voice: an mp3 his Sprite recorded with ElevenLabs for this exact line
+  function sayLine(url) {
+    clearTimeout(speakTimer);
+    if (soundOn && url && url.startsWith("/voice/")) {
+      voice.src = url;
+      voice.play().catch(() => setSpeaking(false));
+    } else { // no clip (or muted): the visor still raps along
+      setSpeaking(true);
+      speakTimer = setTimeout(() => setSpeaking(false), 3200);
+    }
+  }
+  voice.addEventListener("play", () => setSpeaking(true));
+  voice.addEventListener("ended", () => setSpeaking(false));
+  voice.addEventListener("pause", () => setSpeaking(false));
+  voice.addEventListener("error", () => setSpeaking(false));
 
-  $("enter-sound").addEventListener("click", () => {
+  function enterApp(withSound) {
     $("enter").hidden = true;
-    setSound(true);
-    playFrom(0);
-    if (state?.lastBar) setTimeout(() => sayBar(state.lastBar), 600);
-  });
-  $("enter-quiet").addEventListener("click", () => { $("enter").hidden = true; setSound(false); });
+    clearInterval(enterClock);
+    setSound(withSound);
+    if (withSound) { playFrom(0); if (state?.lastVoice) setTimeout(() => sayLine(state.lastVoice), 900); }
+  }
+  $("enter-sound").addEventListener("click", () => enterApp(true));
+  $("enter-quiet").addEventListener("click", () => enterApp(false));
   $("sound").addEventListener("click", () => setSound(!soundOn));
   $("play").addEventListener("click", () => {
-    if (anthem.paused) { if (!soundOn) setSound(true); anthem.play().catch(() => {}); } else anthem.pause();
+    if (anthem.paused) { if (!soundOn) setSound(true); else anthem.play().catch(() => {}); } else anthem.pause();
   });
   anthem.addEventListener("play", () => { $("play").setAttribute("aria-pressed", "true"); $("play").setAttribute("aria-label", "Pause the anthem"); });
   anthem.addEventListener("pause", () => { $("play").setAttribute("aria-pressed", "false"); $("play").setAttribute("aria-label", "Play the anthem"); });
@@ -86,33 +109,46 @@
     $("progress").style.width = anthem.duration ? `${(anthem.currentTime / anthem.duration) * 100}%` : "0";
   });
 
-  // BOW's voice: the browser's own speech engine (free, nothing leaves the page)
-  function pickVoice() {
-    const vs = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-    const en = vs.filter((v) => /^en/i.test(v.lang));
-    return en.find((v) => /male|daniel|fred|guy|david|mark|alex/i.test(v.name)) || en[0] || null;
+  // the tape counter on the welcome screen runs backwards
+  let tapeT = Date.now();
+  const enterClock = setInterval(() => { tapeT -= 1000 * 7; $("e-clock").textContent = new Date(tapeT).toISOString().slice(11, 19); }, 70);
+  function fillEnter(s) {
+    if ($("enter").hidden) return;
+    $("e-trades").textContent = String(s.totalRounds ?? 0);
+    const erased = s.erasedTimelines ?? 0;
+    $("e-line").textContent = erased > 0
+      ? `${erased} of them never happened.`
+      : "Not one. Not in this timeline.";
   }
-  function setSpeaking(on) {
-    document.body.dataset.speaking = on ? "1" : "0";
-    anthem.volume = on ? 0.2 : 0.8; // duck the music under BOW
+
+  // ================= the page feels the market =================
+  function feel(s) {
+    const p = s.position;
+    const pnl = p ? Number(p.pnlPct) || 0 : 0;
+    // fear: how far the price has fallen from "the top" towards the panic line (0..1)
+    const room = p ? p.entry - p.panicAt : 0;
+    const fear = p && room > 0 && p.last < p.entry ? Math.min(1, (p.entry - p.last) / room) : 0;
+    const greed = p && pnl > 0 ? Math.min(1, pnl / 3) : 0;
+    const b = document.body;
+    b.style.setProperty("--fear", fear.toFixed(3));
+    b.style.setProperty("--greed", greed.toFixed(3));
+    b.classList.toggle("scared", fear > 0.55 && s.mood !== "panic");
+    b.classList.toggle("greedy", greed > 0.2);
   }
-  function sayBar(text) {
-    clearTimeout(speakTimer);
-    if (soundOn && window.speechSynthesis) {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(String(text).replace(/\$/g, ""));
-      const v = pickVoice();
-      if (v) u.voice = v;
-      u.pitch = 0.65;
-      u.rate = 1.08;
-      u.onstart = () => setSpeaking(true);
-      u.onend = u.onerror = () => setSpeaking(false);
-      speechSynthesis.speak(u);
-      speakTimer = setTimeout(() => setSpeaking(false), 12000);
-    } else {
-      setSpeaking(true);
-      speakTimer = setTimeout(() => setSpeaking(false), 3200);
+  function confetti() {
+    const box = $("confetti");
+    const colors = ["#3fd6e8", "#e46ed6", "#b07ed6", "#2b1d4e"];
+    for (let i = 0; i < 28; i++) {
+      const w = document.createElement("i");
+      w.textContent = "W";
+      w.style.left = `${Math.random() * 100}%`;
+      w.style.color = colors[i % colors.length];
+      w.style.animationDelay = `${Math.random() * 0.6}s`;
+      w.style.fontSize = `${1 + Math.random() * 1.6}rem`;
+      w.style.setProperty("--spin", `${Math.round((Math.random() - 0.5) * 720)}deg`);
+      box.appendChild(w);
     }
+    setTimeout(() => box.replaceChildren(), 3600);
   }
 
   // ================= chart (black screen) =================
@@ -218,7 +254,7 @@
       $("bar").textContent = s.lastBar || "";
       const b = document.querySelector(".bubble");
       b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
-      if (lastBarAt !== null) sayBar(s.lastBar);
+      if (lastBarAt !== null) sayLine(s.lastVoice);
       lastBarAt = s.lastBarAt;
     } else if (lastBarAt === null) {
       $("bar").textContent = s.lastBar || "";
@@ -230,7 +266,10 @@
     $("c-price").textContent = p ? money(p.last) : "";
     $("c-pnl").textContent = p ? pctText(p.pnlPct) : "";
     $("c-pnl").className = `pnl ${p ? (p.pnlPct >= 0 ? "up" : "down") : ""}`;
-    $("radar-text").textContent = s.phase === "scouting" ? "Scouting Solana for the top…" : "Waiting for BOW's next trade";
+    const nextIn = s.nextRoundAt ? Math.max(0, Math.ceil((new Date(s.nextRoundAt).getTime() - Date.now()) / 1000)) : null;
+    $("radar-text").textContent = s.phase === "scouting" ? "Scouting Solana for the top…"
+      : nextIn != null ? (nextIn > 0 ? `Next trade in ${nextIn}s` : "Starting a trade…")
+      : "Waiting for BOW's next trade";
     const held = p ? (Date.now() - new Date(p.openedAt).getTime()) / 1000 : 0;
     const hold = s.holdSeconds || 120;
     $("hold-bar").style.width = p ? `${Math.min(100, (held / hold) * 100)}%` : "0";
@@ -327,6 +366,8 @@
 
   function render(s) {
     state = s;
+    fillEnter(s);
+    feel(s);
     renderLive(s);
     renderTrades(s);
     renderHow(s);
@@ -339,7 +380,7 @@
     const top = s.events?.[0];
     if (top?.kind === "win") {
       const key = `${top.t}|${top.text}`;
-      if (lastWinKey !== null && key !== lastWinKey) playFrom(HOOK_AT);
+      if (lastWinKey !== null && key !== lastWinKey) { playFrom(HOOK_AT); confetti(); }
       lastWinKey = key;
     } else if (lastWinKey === null) {
       lastWinKey = "";

@@ -10,6 +10,7 @@ import { config } from "./config.js";
 import { findTopPumper, getPrice } from "./market.js";
 import { checkpoint, restore } from "./sprite.js";
 import { bar } from "./brain.js";
+import { speakLine } from "./voice.js";
 import { confess } from "./truth.js";
 import { loadState, pushEvent, saveState, update } from "./state.js";
 import { log, pct, sleep } from "./util.js";
@@ -41,12 +42,19 @@ export async function canStartRound() {
   return { ok: recent.length < config.maxRoundsPerHour, recent: recent.length };
 }
 
-// say a bar: it becomes the headline and a line in the feed
-function speak(s, mood, text) {
+// BOW writes a bar (Ollama) and records it in his voice (ElevenLabs) before saying it
+async function line(mood, ticker = "", voiceMood = mood) {
+  const text = await bar(mood, ticker);
+  return { text, voice: await speakLine(voiceMood, text) };
+}
+
+// say a line: it becomes the headline, the voice clip, and a row in the feed
+function speak(s, mood, l) {
   s.mood = mood;
-  s.lastBar = text;
+  s.lastBar = l.text;
+  s.lastVoice = l.voice || null;
   s.lastBarAt = new Date().toISOString();
-  pushEvent(s, "bar", `“${text}”`);
+  pushEvent(s, "bar", `“${l.text}”`);
 }
 
 export async function runRound() {
@@ -73,7 +81,7 @@ export async function runRound() {
 
     // 3) ape in
     const size = Math.min(config.stakeUsd, (await loadState()).bankrollUsd);
-    const cocky = await bar("cocky", coin.ticker);
+    const cocky = await line("cocky", coin.ticker);
     await update((s) => {
       pushEvent(s, "scout", `Found $${coin.ticker}, up ${coin.change1h.toFixed(1)}% in the last hour`);
       pushEvent(s, "checkpoint", "Saved a checkpoint of the Sprite, just in case");
@@ -105,7 +113,7 @@ export async function runRound() {
 
     // 5a) a win: bank it and flex
     if (pnlPct >= 0) {
-      const winBar = await bar("win", coin.ticker);
+      const winBar = await line("win", coin.ticker);
       await update((s) => {
         s.wins += 1;
         s.bankrollUsd += size * (pnlPct / 100);
@@ -122,7 +130,7 @@ export async function runRound() {
 
     // 5b) a loss: panic, deny, confess, rewind
     log("LOSS", coin.ticker, pnlPct.toFixed(2) + "% -> erasing");
-    const panicBar = await bar("panic", coin.ticker);
+    const panicBar = await line("panic", coin.ticker);
     await update((s) => {
       pushEvent(s, "sell", panicked
         ? `Down ${pnlPct.toFixed(2)}%. Panic sold the bottom at ${usd(last)}.`
@@ -132,7 +140,7 @@ export async function runRound() {
     });
     await sleep(config.denialPauseMs / 2);
 
-    const denialBar = await bar("denial", coin.ticker);
+    const denialBar = await line("denial", coin.ticker);
     await update((s) => speak(s, "denial", denialBar));
     await sleep(config.denialPauseMs);
 
@@ -141,16 +149,15 @@ export async function runRound() {
     await update((s) => pushEvent(s, "confess", "Writing this down on GitHub, where a rewind can't reach"));
     for (let i = 0; i < 2; i++) {
       try {
-        await confess({ ticker: coin.ticker, when, entry: coin.price, exit: last, lossPct: pnlPct, sizeUsd: size, panicBar, denialBar });
+        await confess({ ticker: coin.ticker, when, entry: coin.price, exit: last, lossPct: pnlPct, sizeUsd: size, panicBar: panicBar.text, denialBar: denialBar.text });
         break;
       } catch (e) { log("confession failed:", e.message); await sleep(1500); }
     }
 
+    const rewindLine = { text: "Rewind... rewind...", voice: await speakLine("rewind", "Rewind... rewind...") };
     await update((s) => {
       pushEvent(s, "rewind", "Restoring the checkpoint. Rewinding time.");
-      s.mood = "rewind";
-      s.lastBar = "Rewind... rewind...";
-      s.lastBarAt = new Date().toISOString();
+      speak(s, "rewind", rewindLine);
     });
     await sleep(2500); // give the page a moment to show the rewind before the Sprite restarts
     await restore(cp); // live: the Sprite restarts now. dry: state.json goes back.
@@ -171,7 +178,7 @@ export async function onBoot() {
   const s = await loadState();
   s.phase = "idle";
   s.position = null;
-  const wake = await bar("wake");
+  const wake = await line("wake");
   speak(s, "cocky", wake);
   pushEvent(s, "wake", `Woke up. Record: ${s.wins} wins, 0 losses.`);
   await saveState(s);
