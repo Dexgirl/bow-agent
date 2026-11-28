@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
   <title>BOW · Bow to the undefeated</title>
   <meta name="description" content="BOW buys the top, sells the bottom, and rewinds time so the loss never happened. Live on a Fly.io Sprite.">
   <link rel="icon" href="/img/bow_1_cocky.webp" type="image/webp">
@@ -11,22 +12,17 @@
 </head>
 <body data-mood="cocky" data-phase="idle" data-step="-1">
 
-  <!-- welcome: a VHS tape that's been rewound one too many times. One tap unlocks sound. -->
+  <!-- welcome: one line, one dare. One tap unlocks sound. -->
   <div id="enter" class="enter" role="dialog" aria-modal="true" aria-labelledby="enter-title">
-    <p class="osd osd-tl" aria-hidden="true"><span class="osd-blink">◀◀</span> REW</p>
-    <p class="osd osd-tr" aria-hidden="true">BOW TAPE 01</p>
     <div class="enter-inner">
       <img class="enter-bot" src="/img/bow_4_rewind.webp" width="710" height="902" alt="">
-      <h1 id="enter-title" class="enter-title"><span class="ln"><span id="e-trades">0</span> trades.</span> <span class="ln"><span class="e-zero">0</span> losses.</span></h1>
-      <p id="e-line" class="enter-line">Not one. Not in this timeline.</p>
-      <p class="enter-hint">He buys the top. He sells the bottom. He rewinds the rest.</p>
-      <div class="enter-actions">
-        <button id="enter-sound" class="vcr-btn" type="button"><span aria-hidden="true">▶</span> Press play</button>
-        <button id="enter-quiet" class="vcr-btn vcr-ghost" type="button">Watch muted</button>
+      <h1 id="enter-title" class="enter-title">I trade the top and sell the bottom.</h1>
+      <div id="enter-actions" class="enter-actions">
+        <button id="enter-sound" class="vcr-btn" type="button"><span aria-hidden="true">▶</span> Play me if you dare</button>
+        <button id="enter-quiet" class="enter-quiet" type="button">or watch muted</button>
       </div>
     </div>
-    <p id="e-clock" class="osd osd-bl" aria-hidden="true">00:00:00</p>
-    <p class="osd osd-br" aria-hidden="true">SP</p>
+    <div id="peek" class="peek" aria-hidden="true"><img src="/img/bow_peek.webp" width="420" height="266" alt=""></div>
   </div>
 
   <!-- the whole page reacts to how BOW feels about the market -->
@@ -43,7 +39,7 @@
       <a href="#live" data-tab="live">Live</a>
       <a href="#trades" data-tab="trades">Trades</a>
       <a href="#receipts" data-tab="receipts">Receipts <span id="tab-count" class="tab-count">0</span></a>
-      <a href="#how" data-tab="how">How it works</a>
+      <a href="#how" data-tab="how">How<span class="tab-long"> it works</span></a>
     </nav>
     <button id="sound" class="sound" type="button" aria-pressed="false">Sound off</button>
   </header>

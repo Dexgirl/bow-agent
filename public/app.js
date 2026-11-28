@@ -52,12 +52,44 @@
   const sfx = $("rewind-sfx");
   const MUSIC = 0.55, DUCKED = 0.12;
   anthem.volume = MUSIC;
+  // iPhones ignore audio.volume, so there the beat is ducked through a Web Audio gain node instead
+  const volumeWorks = Math.abs(anthem.volume - MUSIC) < 0.01;
+  let actx = null, gain = null, unlocked = false;
+  function musicLevel(v) {
+    if (gain) gain.gain.setTargetAtTime(v, actx.currentTime, 0.12);
+    else anthem.volume = v;
+  }
+  // must run inside a tap: iOS only lets each audio element play later if it played once from a tap
+  function unlockAudio() {
+    if (unlocked) return;
+    unlocked = true;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* older Safari */ }
+    if (!volumeWorks) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        try {
+          actx = new AC();
+          gain = actx.createGain();
+          gain.gain.value = MUSIC;
+          actx.createMediaElementSource(anthem).connect(gain).connect(actx.destination);
+        } catch { actx = null; gain = null; }
+      }
+    }
+    for (const el of [voice, sfx]) {
+      if (!el.src) el.src = "/audio/rewind.mp3";
+      el.muted = true;
+      const p = el.play();
+      if (p) p.then(() => { el.pause(); el.currentTime = 0; el.muted = false; }).catch(() => { el.muted = false; });
+      else el.muted = false;
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (actx && !document.hidden) actx.resume().catch(() => {}); });
 
   function setSound(on) {
     soundOn = on;
     $("sound").setAttribute("aria-pressed", String(on));
     $("sound").textContent = on ? "Sound on" : "Sound off";
-    if (on) { if (anthem.paused) anthem.play().catch(() => {}); }
+    if (on) { unlockAudio(); if (actx) actx.resume().catch(() => {}); if (anthem.paused) anthem.play().catch(() => {}); }
     else { anthem.pause(); voice.pause(); setSpeaking(false); }
   }
   function playFrom(t) { // jump the looping anthem to a moment (the hook)
@@ -73,7 +105,7 @@
   }
   function setSpeaking(on) {
     document.body.dataset.speaking = on ? "1" : "0";
-    anthem.volume = on ? DUCKED : MUSIC; // the beat dips while BOW talks
+    musicLevel(on ? DUCKED : MUSIC); // the beat dips while BOW talks
   }
   // BOW's real voice: an mp3 his Sprite recorded with ElevenLabs for this exact line
   function sayLine(url) {
@@ -86,14 +118,13 @@
       speakTimer = setTimeout(() => setSpeaking(false), 3200);
     }
   }
-  voice.addEventListener("play", () => setSpeaking(true));
+  voice.addEventListener("play", () => { if (!voice.muted) setSpeaking(true); });
   voice.addEventListener("ended", () => setSpeaking(false));
   voice.addEventListener("pause", () => setSpeaking(false));
   voice.addEventListener("error", () => setSpeaking(false));
 
   function enterApp(withSound) {
     $("enter").hidden = true;
-    clearInterval(enterClock);
     setSound(withSound);
     if (withSound) { playFrom(0); if (state?.lastVoice) setTimeout(() => sayLine(state.lastVoice), 900); }
   }
@@ -109,16 +140,22 @@
     $("progress").style.width = anthem.duration ? `${(anthem.currentTime / anthem.duration) * 100}%` : "0";
   });
 
-  // the tape counter on the welcome screen runs backwards
-  let tapeT = Date.now();
-  const enterClock = setInterval(() => { tapeT -= 1000 * 7; $("e-clock").textContent = new Date(tapeT).toISOString().slice(11, 19); }, 70);
-  function fillEnter(s) {
-    if ($("enter").hidden) return;
-    $("e-trades").textContent = String(s.totalRounds ?? 0);
-    const erased = s.erasedTimelines ?? 0;
-    $("e-line").textContent = erased > 0
-      ? `${erased} of them never happened.`
-      : "Not one. Not in this timeline.";
+  // BOW's face crawls along the bottom of the page, following your mouse while it's near the buttons
+  const enterEl = $("enter"), peek = $("peek"), zone = $("enter-actions");
+  function peekAt(x) {
+    const half = (peek.offsetWidth || 160) * 0.55;
+    const btns = zone.getBoundingClientRect();
+    const left = btns.left + 48 - half, right = btns.right - 48 + half; // keep clear of the buttons
+    if (x > left && x < right) x = x - left < right - x ? left : right;
+    enterEl.style.setProperty("--peek-x", `${Math.min(innerWidth - half, Math.max(half, x))}px`);
+  }
+  zone.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { peekAt(e.clientX); enterEl.classList.add("peeking"); } });
+  zone.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") peekAt(e.clientX); });
+  zone.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") enterEl.classList.remove("peeking"); });
+  zone.addEventListener("focusin", () => { peekAt(innerWidth / 2); enterEl.classList.add("peeking"); });
+  zone.addEventListener("focusout", () => enterEl.classList.remove("peeking"));
+  if (window.matchMedia("(hover: none)").matches) { // phones can't hover: he just shows up
+    setTimeout(() => { peekAt(innerWidth * 0.76); enterEl.classList.add("peeking"); }, 1400);
   }
 
   // ================= the page feels the market =================
@@ -366,7 +403,6 @@
 
   function render(s) {
     state = s;
-    fillEnter(s);
     feel(s);
     renderLive(s);
     renderTrades(s);
