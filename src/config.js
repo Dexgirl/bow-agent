@@ -20,9 +20,12 @@ export const config = {
 
   // Fly.io Sprites Connectors gateway (the key is injected by Fly, never stored here)
   gatewayBase: (env.BOW_GATEWAY_BASE || "https://api.sprites.dev/v1/gateway").replace(/\/+$/, ""),
+  // "<provider>/<connection id>" from the connector's "API Usage" box in the Fly dashboard
   ollamaConnector: env.BOW_OLLAMA_CONNECTOR || "ollama",
   githubConnector: env.BOW_GITHUB_CONNECTOR || "github",
-  ollamaModel: env.BOW_OLLAMA_MODEL || "gpt-oss:20b",
+  ollamaModel: env.BOW_OLLAMA_MODEL || "gpt-oss:120b",
+  // reasoning models (gpt-oss) think before answering: keep it "low" so the bar isn't starved
+  ollamaThink: env.BOW_OLLAMA_THINK || "",
 
   // where erased timelines get confessed (outside the Sprite, so restores can't erase them)
   truthRepo: env.BOW_TRUTH_REPO || "Dexgirl/bow-agent",

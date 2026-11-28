@@ -52,14 +52,15 @@ sprite console -s bow-agent
 git clone https://github.com/Dexgirl/bow-agent.git /home/sprite/bow-agent
 cd /home/sprite/bow-agent && npm test
 sprite-env services create bow --cmd node --args "/home/sprite/bow-agent/src/server.js" \
-  --dir /home/sprite/bow-agent --env "BOW_MODE=live" --http-port 8080
+  --dir /home/sprite/bow-agent --http-port 8080 \
+  --env "BOW_MODE=live,BOW_OLLAMA_CONNECTOR=ollama/<connection-id>,BOW_GITHUB_CONNECTOR=github/<connection-id>"
 
 # one trade (if it loses, the Sprite rewinds and this session ends)
 node src/cli.js round
 node src/cli.js status
 ```
 
-Connectors (Fly.io dashboard → Sprites → Connectors): add **Ollama** (API key) and **GitHub** (OAuth). Restrict both to the `bow-agent` name prefix, and limit GitHub to `/repos/Dexgirl/bow-agent/contents/timelines`.
+Connectors (Fly.io dashboard → Sprites → Connectors): add **Ollama** (API key) and **GitHub** (OAuth). Restrict both to the `bow-agent` name prefix, and limit GitHub to `/repos/Dexgirl/bow-agent/contents/timelines`. Each connector's **API Usage** box shows its gateway path, `<provider>/<connection-id>`: that's the value for `BOW_OLLAMA_CONNECTOR` / `BOW_GITHUB_CONNECTOR`. The connection id isn't a secret; the gateway decides access by which Sprite is calling.
 
 Set `BOW_AUTOPLAY=1` on the service to let BOW trade on its own while its Sprite is awake. After each rewind the service reboots and keeps going.
 
@@ -78,8 +79,9 @@ BOW_MODE=dry node src/cli.js round
 | Variable | Default | What it does |
 |---|---|---|
 | `BOW_MODE` | `dry` | `live` uses DexScreener, `sprite-env` and the connectors |
-| `BOW_OLLAMA_MODEL` | `gpt-oss:20b` | Ollama Cloud model for the bars |
-| `BOW_OLLAMA_CONNECTOR` / `BOW_GITHUB_CONNECTOR` | `ollama` / `github` | Connector names in the gateway URL |
+| `BOW_OLLAMA_MODEL` | `gpt-oss:120b` | Ollama Cloud model for the bars |
+| `BOW_OLLAMA_THINK` | auto | Reasoning effort; `low` for gpt-oss, off for other models |
+| `BOW_OLLAMA_CONNECTOR` / `BOW_GITHUB_CONNECTOR` | `ollama` / `github` | Gateway path `<provider>/<connection-id>` from the connector's API Usage box |
 | `BOW_STAKE_USD` | `1000` | Paper size per trade |
 | `BOW_HOLD_SECONDS` | `90` | How long BOW holds before judging |
 | `BOW_PANIC_DROP_PCT` | `-3` | Drop that triggers the panic sell |

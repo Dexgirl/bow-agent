@@ -30,6 +30,15 @@ const FALLBACK = {
   wake: ["Undefeated. Like always. Bow down.", "Woke up perfect. Zero L's. Look it up."],
 };
 
+// gpt-oss only accepts "low" | "medium" | "high"; other models take true/false
+function thinkSetting() {
+  const t = config.ollamaThink.toLowerCase();
+  if (["low", "medium", "high"].includes(t)) return t;
+  if (t === "true") return true;
+  if (t === "false") return false;
+  return /^gpt-oss/i.test(config.ollamaModel) ? "low" : false;
+}
+
 function fallback(mood, ticker) {
   const opts = FALLBACK[mood] || FALLBACK.cocky;
   return opts[Math.floor(Math.random() * opts.length)].replaceAll("{t}", ticker);
@@ -44,9 +53,9 @@ export async function bar(mood, rawTicker = "") {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         model: config.ollamaModel,
-        stream: false,
-        think: false,
-        options: { temperature: 0.9, num_predict: 80 },
+        stream: false, // the Fly gateway buffers responses, so streaming must be off
+        think: thinkSetting(),
+        options: { temperature: 0.9, num_predict: 400 },
         messages: [
           { role: "system", content: SYSTEM },
           // the ticker is data, already stripped to letters/digits
