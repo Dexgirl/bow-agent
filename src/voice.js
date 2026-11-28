@@ -22,6 +22,24 @@ const ACT = {
 const dir = () => path.join(config.dataDir, "voice");
 const made = []; // timestamps of clips made by this process (hourly budget)
 
+// BOW only speaks when it hits hard: the panic sell on a loss, and taking profit.
+// Short outbursts, recorded once at boot and reused, so they cost credits only once.
+export const SHOUTS = {
+  panic: ["Nah, nah, nah! Sell it!", "It's dumping! Get me out!", "Red?! That ain't me!", "Sell! Sell! SELL!"],
+  win: ["Bow to the undefeated!", "Undefeated. Like always.", "Another W. Bow down.", "Green candles, baby!"],
+};
+
+export async function shout(mood) {
+  const pool = SHOUTS[mood];
+  return pool ? speakLine(mood, pool[Math.floor(Math.random() * pool.length)]) : null;
+}
+
+// Record every outburst before any trade starts, so they're saved in every checkpoint
+// (a clip first made during a losing trade would be rewound along with it).
+export async function warmShouts() {
+  for (const [mood, pool] of Object.entries(SHOUTS)) for (const t of pool) await speakLine(mood, t);
+}
+
 export const voiceFile = (name) => (/^[a-f0-9]{16}\.mp3$/.test(name) ? path.join(dir(), name) : null);
 
 export async function speakLine(mood, text) {

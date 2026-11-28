@@ -108,15 +108,17 @@
     document.body.dataset.speaking = on ? "1" : "0";
     musicLevel(on ? DUCKED : MUSIC); // the beat dips while BOW talks
   }
-  // BOW's real voice: an mp3 his Sprite recorded with ElevenLabs for this exact line
+  // BOW's real voice: a short outburst his Sprite recorded with ElevenLabs.
+  // He only speaks on a loss or a win; every other bar is just text.
   function sayLine(url) {
     clearTimeout(speakTimer);
-    if (soundOn && url && url.startsWith("/voice/")) {
+    if (!url || !url.startsWith("/voice/")) return;
+    if (soundOn) {
       voice.src = url;
       voice.play().catch(() => setSpeaking(false));
-    } else { // no clip (or muted): the visor still raps along
+    } else { // muted: the visor still mouths it
       setSpeaking(true);
-      speakTimer = setTimeout(() => setSpeaking(false), 3200);
+      speakTimer = setTimeout(() => setSpeaking(false), 1800);
     }
   }
   voice.addEventListener("play", () => { if (!voice.muted) setSpeaking(true); });
@@ -127,7 +129,7 @@
   function enterApp(withSound) {
     $("enter").hidden = true;
     setSound(withSound);
-    if (withSound) { playFrom(0); if (state?.lastVoice) setTimeout(() => sayLine(state.lastVoice), 900); }
+    if (withSound) playFrom(0);
   }
   $("enter-sound").addEventListener("click", () => enterApp(true));
   $("enter-quiet").addEventListener("click", () => enterApp(false));

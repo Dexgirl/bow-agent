@@ -28,7 +28,7 @@ The live page turns the restart into the show: while the Sprite is rebooting, vi
 | **Persistence + sleep** | BOW's memory (`data/state.json`) lives on the Sprite's disk and is exactly what a restore rewinds |
 | **Ollama Cloud connector** | BOW's brain: writes its bars for each mood (cocky, panic, denial, win) |
 | **Custom API connector → GitHub** | Confesses each erased timeline to this repo before the restore, and counts them for the page |
-| **Custom API connector → ElevenLabs** | BOW's voice: each bar becomes a v3 voice clip with emotion tags (`[laughs]`, `[gasps]`, `[sighs]`), cached on the Sprite's disk |
+| **Custom API connector → ElevenLabs** | BOW's voice: short Eleven v3 outbursts with emotion tags (`[gasps]`, `[laughs]`) when he panic-sells a loss or takes profit. Recorded once at boot and reused from the Sprite's disk |
 
 No API key lives in this repo or on the Sprite. Every third-party call goes through the Sprites gateway (`https://api.sprites.dev/v1/gateway/<connector>/...`), and Fly attaches the credential on the way out.
 

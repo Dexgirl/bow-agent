@@ -10,7 +10,7 @@ import { config } from "./config.js";
 import { findTopPumper, getPrice } from "./market.js";
 import { checkpoint, restore } from "./sprite.js";
 import { bar } from "./brain.js";
-import { speakLine } from "./voice.js";
+import { shout, warmShouts } from "./voice.js";
 import { confess } from "./truth.js";
 import { loadState, pushEvent, saveState, update } from "./state.js";
 import { log, pct, sleep } from "./util.js";
@@ -44,10 +44,9 @@ export async function canStartRound() {
   return { ok: recent.length < config.maxRoundsPerHour, recent: recent.length, freeAt };
 }
 
-// BOW writes a bar (Ollama) and records it in his voice (ElevenLabs) before saying it
-async function line(mood, ticker = "", voiceMood = mood) {
-  const text = await bar(mood, ticker);
-  return { text, voice: await speakLine(voiceMood, text) };
+// BOW writes a bar (Ollama). He only says something out loud on a loss or a win (see shout).
+async function line(mood, ticker = "") {
+  return { text: await bar(mood, ticker), voice: null };
 }
 
 // say a line: it becomes the headline, the voice clip, and a row in the feed
@@ -116,6 +115,7 @@ export async function runRound() {
     // 5a) a win: bank it and flex
     if (pnlPct >= 0) {
       const winBar = await line("win", coin.ticker);
+      winBar.voice = await shout("win");
       await update((s) => {
         s.wins += 1;
         s.bankrollUsd += size * (pnlPct / 100);
@@ -133,6 +133,7 @@ export async function runRound() {
     // 5b) a loss: panic, deny, confess, rewind
     log("LOSS", coin.ticker, pnlPct.toFixed(2) + "% -> erasing");
     const panicBar = await line("panic", coin.ticker);
+    panicBar.voice = await shout("panic");
     await update((s) => {
       pushEvent(s, "sell", panicked
         ? `Down ${pnlPct.toFixed(2)}%. Panic sold the bottom at ${usd(last)}.`
@@ -156,7 +157,7 @@ export async function runRound() {
       } catch (e) { log("confession failed:", e.message); await sleep(1500); }
     }
 
-    const rewindLine = { text: "Rewind... rewind...", voice: await speakLine("rewind", "Rewind... rewind...") };
+    const rewindLine = { text: "Rewind... rewind...", voice: null };
     await update((s) => {
       pushEvent(s, "rewind", "Restoring the checkpoint. Rewinding time.");
       speak(s, "rewind", rewindLine);
@@ -184,6 +185,7 @@ export async function onBoot() {
   speak(s, "cocky", wake);
   pushEvent(s, "wake", `Woke up. Record: ${s.wins} wins, 0 losses.`);
   await saveState(s);
+  await warmShouts().catch((e) => log("voice warm-up:", e.message));
   try {
     const old = JSON.parse(await fs.readFile(lockFile(), "utf8"));
     if (!alive(old.pid) || old.pid === process.pid) await dropLock();
