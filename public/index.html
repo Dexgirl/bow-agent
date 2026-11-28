@@ -8,6 +8,7 @@
   <meta name="description" content="BOW buys the top, sells the bottom, and rewinds time so the loss never happened. Live on a Fly.io Sprite.">
   <link rel="icon" href="/img/bow_face.webp" type="image/webp">
   <link rel="preload" href="/fonts/bowlby-one.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body data-mood="cocky" data-phase="idle" data-step="-1">
@@ -41,6 +42,10 @@
       <a href="#receipts" data-tab="receipts">Receipts <span id="tab-count" class="tab-count">0</span></a>
       <a href="#how" data-tab="how">How<span class="tab-long"> it works</span></a>
     </nav>
+    <button id="theme" class="theme-btn" type="button" aria-label="Switch to dark mode">
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.4"/><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></svg>
+    </button>
     <button id="sound" class="sound" type="button" aria-pressed="false">Sound off</button>
   </header>
 

@@ -47,6 +47,23 @@
   }
   window.addEventListener("hashchange", route);
 
+  // ================= light / dark =================
+  const root = document.documentElement;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  function applyTheme(t, save) {
+    root.dataset.theme = t;
+    $("theme").setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
+    if (themeMeta) themeMeta.content = t === "dark" ? "#120c21" : "#ffffff";
+    if (save) { try { localStorage.setItem("bow-theme", t); } catch { /* storage blocked: still switches for this visit */ } }
+  }
+  applyTheme(root.dataset.theme === "dark" ? "dark" : "light", false);
+  $("theme").addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true));
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+    let picked = null;
+    try { picked = localStorage.getItem("bow-theme"); } catch { /* none */ }
+    if (!picked) applyTheme(e.matches ? "dark" : "light", false);
+  });
+
   // ================= sound =================
   const anthem = $("anthem");
   const voice = $("voice");
