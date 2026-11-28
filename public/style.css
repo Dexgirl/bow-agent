@@ -40,21 +40,21 @@ a:hover { text-decoration-color: var(--cyan); }
 .btn-ghost { background: transparent; color: var(--ink); }
 
 /* ================= welcome: a VHS tape that's been rewound too many times ================= */
-.enter { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 1.5rem; overflow: hidden; text-align: center; color: var(--white);
+.enter { position: fixed; inset: 0; z-index: 30; display: flex; padding: 3.5rem 1.5rem; overflow-x: hidden; overflow-y: auto; text-align: center; color: var(--white);
   background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.045) 0 2px, transparent 2px 4px), radial-gradient(70vmax 70vmax at 50% 45%, #1b1230, var(--screen) 70%); }
 .enter::after { content: ""; position: absolute; left: 0; right: 0; height: 14vh; top: 110%;
   background: linear-gradient(to bottom, transparent, rgba(63,214,232,0.14), rgba(228,110,214,0.16), transparent); animation: track 2.4s linear infinite; }
-.enter-inner { position: relative; z-index: 1; max-width: 46rem; }
-.enter-bot { width: min(46vw, 15rem); height: auto; filter: drop-shadow(5px 0 0 rgba(228,110,214,0.55)) drop-shadow(-5px 0 0 rgba(63,214,232,0.55)); animation: tapeWobble 3.2s ease-in-out infinite; }
+.enter-inner { position: relative; z-index: 1; max-width: 46rem; margin: auto; }
+.enter-bot { height: clamp(7rem, 30vh, 19rem); width: auto; max-width: 60vw; filter: drop-shadow(5px 0 0 rgba(228,110,214,0.55)) drop-shadow(-5px 0 0 rgba(63,214,232,0.55)); animation: tapeWobble 3.2s ease-in-out infinite; }
 @keyframes tapeWobble { 0%, 100% { transform: translate(0, 0) skewX(0); } 46% { transform: translate(0, -8px) skewX(0); } 48% { transform: translate(6px, -8px) skewX(-6deg); } 50% { transform: translate(-4px, -8px) skewX(4deg); } 52% { transform: translate(0, -8px) skewX(0); } }
 .enter-title .ln { display: block; }
-.enter-title { margin: 0.5rem 0 0; font-family: var(--display); font-weight: 400; font-size: clamp(2.4rem, 8vw, 5.2rem); line-height: 1; letter-spacing: 0.01em;
+.enter-title { margin: 0.5rem 0 0; font-family: var(--display); font-weight: 400; font-size: clamp(2.2rem, min(8vw, 10vh), 5.2rem); line-height: 1; letter-spacing: 0.01em;
   text-shadow: 3px 0 var(--orchid), -3px 0 var(--cyan); }
 .e-zero { display: inline-block; animation: zeroGlitch 2.2s steps(1) infinite; }
 @keyframes zeroGlitch { 0%, 86%, 100% { transform: none; opacity: 1; } 88% { transform: translateX(-6px) skewX(12deg); opacity: 0.6; } 90% { transform: translateX(5px); opacity: 1; } 92% { opacity: 0.2; } 94% { opacity: 1; } }
 .enter-line { margin: 0.9rem 0 0; font-size: clamp(1.15rem, 2.6vw, 1.6rem); font-weight: 700; color: var(--cyan); }
 .enter-hint { margin: 0.5rem auto 0; max-width: 44ch; color: #b8acd0; }
-.enter-actions { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-top: 1.75rem; }
+.enter-actions { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-top: clamp(1rem, 3vh, 1.75rem); }
 .vcr-btn { font: inherit; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.04em; cursor: pointer; padding: 0.9rem 1.6rem; border-radius: 999px; border: 2px solid var(--white); background: var(--white); color: var(--screen); }
 .vcr-btn:hover { background: var(--cyan); border-color: var(--cyan); }
 .vcr-ghost { background: transparent; color: var(--white); }
