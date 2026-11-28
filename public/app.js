@@ -14,6 +14,7 @@
     new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 4 }).format(n));
   const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const secs = (n) => (n >= 90 ? `${Math.floor(n / 60)}m ${String(n % 60).padStart(2, "0")}s` : `${n}s`);
+  const coinName = (t) => `$${String(t ?? "").replace(/^\$+/, "")}`;
   const pctText = (n) => `${n >= 0 ? "+" : ""}${Number(n).toFixed(2)}%`;
   const ago = (iso) => {
     const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -319,7 +320,7 @@
 
     renderSteps(s);
     const p = s.position;
-    $("c-ticker").textContent = p ? `$${p.ticker}` : "No trade right now";
+    $("c-ticker").textContent = p ? coinName(p.ticker) : "No trade right now";
     $("c-price").textContent = p ? money(p.last) : "";
     $("c-pnl").textContent = p ? pctText(p.pnlPct) : "";
     $("c-pnl").className = `pnl ${p ? (p.pnlPct >= 0 ? "up" : "down") : ""}`;
@@ -362,16 +363,17 @@
     const wl = $("wins-list");
     const hist = s.history || [];
     if (!hist.length) {
-      const li = document.createElement("li"); li.className = "empty"; li.textContent = "No wins yet. He's due one.";
+      const li = document.createElement("li"); li.className = "nb-empty"; li.textContent = "no W's yet. he's due one.";
       wl.replaceChildren(li);
     } else {
+      // his W's, written out proudly in his notepad. No scribbles here.
       wl.replaceChildren(...hist.slice(0, 12).map((h) => {
         const li = document.createElement("li");
-        const b = document.createElement("b"); b.textContent = `$${h.ticker}`;
+        const tick = document.createElement("span"); tick.className = "tick"; tick.textContent = "✓";
+        const b = document.createElement("span"); b.textContent = coinName(h.ticker);
         const g = document.createElement("span"); g.className = "gain"; g.textContent = pctText(h.pnlPct);
-        const t = document.createElement("time"); t.dateTime = h.at || ""; t.textContent = h.at ? ago(h.at) : "";
-        const right = document.createElement("span"); right.append(g, " ", t);
-        li.append(b, right);
+        const t = document.createElement("time"); t.className = "d"; t.dateTime = h.at || ""; t.textContent = h.at ? ago(h.at) : "";
+        li.append(tick, b, g, t);
         return li;
       }));
     }
@@ -402,7 +404,7 @@
         btn.type = "button";
         btn.className = "spoiler";
         btn.style.setProperty("--tilt", `${(((i * 5) % 7) - 3) * 0.5}deg`);
-        const coin = document.createElement("span"); coin.textContent = `$${x.ticker}`;
+        const coin = document.createElement("span"); coin.textContent = coinName(x.ticker);
         const loss = document.createElement("span"); loss.className = "l"; loss.textContent = x.lossPct == null ? "loss" : pctText(x.lossPct);
         const day = document.createElement("span"); day.className = "d"; day.textContent = noteDate.format(new Date(x.when));
         btn.append(coin, " ", loss, " ", day);

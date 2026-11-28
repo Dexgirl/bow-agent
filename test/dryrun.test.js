@@ -23,6 +23,7 @@ const { cleanBar, cleanTicker, isSolanaAddress } = await import("../src/util.js"
 test("hostile text is neutralised", () => {
   assert.equal(cleanTicker("WIF<script>alert(1)</script>"), "WIFscriptalert1s"); // capped at 16
   assert.equal(cleanTicker(""), "UNKNOWN");
+  assert.equal(cleanTicker("$XMAS"), "XMAS"); // the page adds its own $
   assert.ok(!cleanBar("<img src=x onerror=alert(1)> yo").includes("<"));
   assert.equal(cleanBar("line one\nline two"), "line one / line two");
   assert.ok(isSolanaAddress("So11111111111111111111111111111111111111112"));

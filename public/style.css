@@ -231,7 +231,7 @@ body[data-mood="panic"] .bubble p { color: var(--panic); }
 .panel { background: var(--lavender-tint); border-radius: 22px; padding: 1.25rem 1.35rem; }
 .panel-title { margin: 0 0 0.9rem; font-size: 1.1rem; font-weight: 800; }
 
-.feed, .wins-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+.feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.7rem; }
 .feed li { display: grid; grid-template-columns: 0.7rem 1fr auto; gap: 0.7rem; align-items: baseline; }
 .feed li::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--lavender); }
 .feed .k-scout::before, .feed .k-win::before, .feed .k-wake::before { background: var(--cyan); }
@@ -239,13 +239,10 @@ body[data-mood="panic"] .bubble p { color: var(--panic); }
 .feed .k-sell::before { background: var(--panic); }
 .feed .k-confess::before, .feed .k-rewind::before { background: var(--ink); }
 .feed .k-bar { color: var(--ink-soft); font-style: italic; }
-.feed time, .wins-list time { color: var(--ink-soft); font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.feed time { color: var(--ink-soft); font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .feed li.new { animation: arrive 700ms ease-out; border-radius: 8px; }
 @keyframes arrive { from { background: rgba(63, 214, 232, 0.3); } to { background: transparent; } }
 .empty { color: var(--ink-soft); }
-.wins-list li { display: flex; justify-content: space-between; gap: 1rem; background: var(--surface); border-radius: 14px; padding: 0.6rem 0.8rem; }
-.wins-list b { font-family: var(--display); font-weight: 400; }
-.wins-list .gain { color: var(--cyan-deep); font-weight: 800; }
 
 
 .loop { display: flex; flex-direction: column; gap: 1.5rem; margin-bottom: 2rem; }
@@ -268,6 +265,31 @@ body[data-mood="panic"] .bubble p { color: var(--panic); }
 .stats dt { font-size: 0.82rem; color: var(--ink-soft); }
 .stats dd { margin: 0; font-family: var(--display); font-size: 1.7rem; line-height: 1.1; }
 
+
+/* ================= trades: his W's, written proudly in a notepad ================= */
+.wins-side { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.wins-bow { display: flex; align-items: center; gap: 0.9rem; }
+.wins-bow img { flex: none; width: min(34%, 8.5rem); height: auto; filter: drop-shadow(0 0.8rem 0.8rem var(--floor-shadow)); }
+.wins-say { position: relative; margin: 0; flex: 1; min-width: 0; padding: 0.85rem 1rem; font-family: var(--display); font-size: 1.15rem; line-height: 1.15;
+  background: var(--surface); border: 2px solid var(--ink); border-radius: 20px; box-shadow: 5px 5px 0 var(--cyan); transform: rotate(1.5deg); }
+.wins-say::before { content: ""; position: absolute; top: 50%; left: -11px; width: 18px; height: 18px; background: var(--surface);
+  border-left: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateY(-50%) rotate(45deg); }
+.notepad { --ink: #2b1d4e; --ink-soft: #6b5a8e; --lh: 2.5rem; position: relative; color: var(--ink);
+  padding: calc(var(--lh) * 1.55) 1.1rem calc(var(--lh) * 0.5) 1.4rem; min-height: calc(var(--lh) * 7);
+  border-radius: 14px 14px 10px 10px; transform: rotate(0.7deg);
+  background:
+    radial-gradient(circle at 50% 0.55rem, transparent 0.28rem, #b9a6d6 0.3rem 0.42rem, transparent 0.44rem) 0 0 / 1.6rem 1.2rem space no-repeat,
+    linear-gradient(to bottom, transparent 1.2rem, var(--lavender) 1.2rem 1.45rem, transparent 1.45rem),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--lh) - 1px), #d8c8ee calc(var(--lh) - 1px) var(--lh)) 0 calc(var(--lh) * 0.55) / 100% 100% no-repeat,
+    var(--paper);
+  box-shadow: 0 18px 36px rgba(43, 29, 78, 0.12), 0 2px 0 #e9e0f5; }
+:root[data-theme="dark"] .notepad { box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45); }
+.pad-head { position: absolute; top: 1.55rem; left: 1.4rem; margin: 0; font-family: var(--hand); font-weight: 600; font-size: 1.8rem; line-height: 1; color: var(--cyan-deep); transform: rotate(-2deg); }
+.pad-lines { list-style: none; margin: 0; padding: 0; }
+.pad-lines li { height: var(--lh); display: flex; align-items: flex-end; gap: 0.55rem; padding-bottom: 0.2rem; font-family: var(--hand); font-weight: 600; font-size: 1.55rem; line-height: 1; white-space: nowrap; }
+.pad-lines .tick { color: var(--cyan-deep); }
+.pad-lines .gain { color: var(--cyan-deep); }
+.pad-lines .d { margin-left: auto; font-size: 1.25rem; color: var(--ink-soft); }
 
 /* ================= receipts: BOW's secret notebook ================= */
 .nb-desk { display: grid; grid-template-columns: minmax(180px, 0.45fr) minmax(0, 1fr); gap: clamp(1rem, 3vw, 2.5rem); align-items: start; }
@@ -439,3 +461,7 @@ body[data-mood="denial"] .vignette { box-shadow: inset 0 0 220px rgba(43, 29, 78
   .nb-link { font-size: 1.1rem; }
 }
 @media (prefers-reduced-motion: reduce) { .nb-bow img { animation: none; } }
+@media (max-width: 760px) {
+  .wins-say { font-size: 1.05rem; }
+  .pad-lines li { font-size: 1.4rem; }
+}

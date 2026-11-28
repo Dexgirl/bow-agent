@@ -5,7 +5,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Token tickers/names are attacker-controlled. Keep letters, digits and a few symbols.
 export function cleanTicker(s, max = 16) {
-  return String(s ?? "").replace(/[^A-Za-z0-9$._-]/g, "").slice(0, max) || "UNKNOWN";
+  return String(s ?? "").replace(/[^A-Za-z0-9$._-]/g, "").replace(/^\$+/, "").slice(0, max) || "UNKNOWN";
 }
 
 // Model output: plain text only, no control chars, no markup, capped length.
