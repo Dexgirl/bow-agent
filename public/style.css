@@ -97,7 +97,7 @@ body[data-mood="panic"] .swarm i { background-image: var(--chev-red); animation-
 @keyframes fall { 0% { transform: translateY(0) rotate(90deg); opacity: 0; } 15% { opacity: 0.8; } 100% { transform: translateY(115%) rotate(90deg); opacity: 0; } }
 
 /* the equaliser glowing on the visor while BOW raps */
-.mic { position: absolute; z-index: 3; left: 47.5%; top: 37.5%; width: 15%; height: 6%; display: flex; gap: 8%; align-items: center; justify-content: center; opacity: 0; transition: opacity 200ms ease; pointer-events: none; }
+.mic { position: absolute; z-index: 3; left: 47.5%; top: 35.5%; width: 15%; height: 4.5%; display: flex; gap: 8%; align-items: center; justify-content: center; opacity: 0; transition: opacity 200ms ease; pointer-events: none; }
 .mic i { display: block; width: 12%; height: 100%; border-radius: 99px; background: var(--cyan); box-shadow: 0 0 0.6rem var(--cyan); transform: scaleY(0.25); }
 body[data-speaking="1"] .mic { opacity: 1; }
 body[data-speaking="1"] .mic i { animation: eq 520ms ease-in-out infinite alternate; }
