@@ -367,26 +367,35 @@
     $("tab-count").textContent = String(s.erasedTimelines ?? 0);
   }
 
+  // BOW's notebook: every loss is scribbled out until someone clicks it
+  const revealed = new Set();
+  const noteDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   async function loadReceipts() {
     try {
       const r = await (await fetch("/api/receipts", { cache: "no-store", signal: AbortSignal.timeout(8000) })).json();
-      $("r-count").textContent = String(r.count);
       const ol = $("receipts");
       if (!r.receipts.length) {
-        const li = document.createElement("li"); li.className = "empty"; li.textContent = "No losses yet. Give him time.";
+        const li = document.createElement("li"); li.className = "nb-empty"; li.textContent = "nothing here. obviously.";
         ol.replaceChildren(li); return;
       }
-      ol.replaceChildren(...r.receipts.map((x) => {
+      ol.replaceChildren(...r.receipts.map((x, i) => {
+        const key = `${x.when}|${x.ticker}`;
         const li = document.createElement("li");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "spoiler";
+        btn.style.setProperty("--tilt", `${(((i * 5) % 7) - 3) * 0.5}deg`);
+        const coin = document.createElement("span"); coin.textContent = `$${x.ticker}`;
+        const loss = document.createElement("span"); loss.className = "l"; loss.textContent = x.lossPct == null ? "loss" : pctText(x.lossPct);
+        const day = document.createElement("span"); day.className = "d"; day.textContent = noteDate.format(new Date(x.when));
+        btn.append(coin, " ", loss, " ", day);
         const a = document.createElement("a");
+        a.className = "nb-link"; a.textContent = "read it"; a.target = "_blank"; a.rel = "noopener noreferrer";
         if (typeof x.url === "string" && x.url.startsWith("https://github.com/")) a.href = x.url;
-        a.target = "_blank"; a.rel = "noopener noreferrer";
-        const b = document.createElement("b"); b.textContent = `$${x.ticker}`;
-        const loss = document.createElement("span"); loss.className = "loss"; loss.textContent = x.lossPct == null ? "loss" : pctText(x.lossPct);
-        const t = document.createElement("time"); t.dateTime = x.when; t.textContent = `Rewound ${ago(x.when)}`;
-        const open = document.createElement("span"); open.className = "open"; open.textContent = "Read it";
-        a.append(b, loss, t, open);
-        li.append(a);
+        const show = (on) => { btn.setAttribute("aria-expanded", String(on)); a.hidden = !on || !a.href; };
+        show(revealed.has(key));
+        btn.addEventListener("click", () => { revealed.add(key); show(true); });
+        li.append(btn, a);
         return li;
       }));
     } catch { /* try again next time the tab opens */ }
