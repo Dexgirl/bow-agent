@@ -44,7 +44,7 @@ function fallback(mood, ticker) {
   return opts[Math.floor(Math.random() * opts.length)].replaceAll("{t}", ticker);
 }
 
-export async function bar(mood, rawTicker = "") {
+export async function bar(mood, rawTicker = "", { strict = false } = {}) {
   const t = `$${cleanTicker(rawTicker).replace(/^\$/, "")}`;
   if (config.mode !== "live") return cleanBar(fallback(mood, t));
   try {
@@ -67,6 +67,7 @@ export async function bar(mood, rawTicker = "") {
     if (text.length >= 8) return text;
     throw new Error("empty bar");
   } catch (e) {
+    if (strict) throw e; // for `cli.js bar`: show the real error instead of a fallback line
     log("brain fallback:", e.message);
     return cleanBar(fallback(mood, t));
   }
