@@ -14,7 +14,7 @@ Paper money only. Always NFA.
 2. **Checkpoint.** Just before the trade, BOW runs `sprite-env checkpoints create` on its own Sprite. Saving a checkpoint takes under a tenth of a second.
 3. **Hold.** BOW watches the price. If it drops 3%, it panic-sells the bottom.
 4. **Win?** It banks the profit and raps about it.
-5. **Loss?** It raps in panic, then in denial, writes a confession to `timelines/` through the **GitHub connector**, then runs `sprite-env checkpoints restore`. The Sprite rewinds its whole disk and restarts. The BOW service comes back by itself, from a past where the trade never happened.
+5. **Loss?** It raps in panic, then in denial, writes a confession to `timelines/` through a **Custom API connector to GitHub**, then runs `sprite-env checkpoints restore`. The Sprite rewinds its whole disk and restarts. The BOW service comes back by itself, from a past where the trade never happened.
 
 The live page turns the restart into the show: while the Sprite is rebooting, viewers see a VHS-style *Rewinding time* screen.
 
@@ -27,7 +27,7 @@ The live page turns the restart into the show: while the Sprite is rebooting, vi
 | **Sprite URL** | Serves BOW's live page and read-only API on port 8080 |
 | **Persistence + sleep** | BOW's memory (`data/state.json`) lives on the Sprite's disk and is exactly what a restore rewinds |
 | **Ollama Cloud connector** | BOW's brain: writes its bars for each mood (cocky, panic, denial, win) |
-| **GitHub connector** | Confesses each erased timeline to this repo before the restore, and counts them for the page |
+| **Custom API connector → GitHub** | Confesses each erased timeline to this repo before the restore, and counts them for the page |
 
 No API key lives in this repo or on the Sprite. Every third-party call goes through the Sprites gateway (`https://api.sprites.dev/v1/gateway/<connector>/...`), and Fly attaches the credential on the way out.
 
@@ -53,14 +53,14 @@ git clone https://github.com/Dexgirl/bow-agent.git /home/sprite/bow-agent
 cd /home/sprite/bow-agent && npm test
 sprite-env services create bow --cmd node --args "/home/sprite/bow-agent/src/server.js" \
   --dir /home/sprite/bow-agent --http-port 8080 \
-  --env "BOW_MODE=live,BOW_OLLAMA_CONNECTOR=ollama/<connection-id>,BOW_GITHUB_CONNECTOR=github/<connection-id>"
+  --env "BOW_MODE=live,BOW_OLLAMA_CONNECTOR=ollama/<connection-id>,BOW_GITHUB_CONNECTOR=custom_api/<connection-id>"
 
 # one trade (if it loses, the Sprite rewinds and this session ends)
 node src/cli.js round
 node src/cli.js status
 ```
 
-Connectors (Fly.io dashboard → Sprites → Connectors): add **Ollama** (API key) and **GitHub** (OAuth). Restrict both to the `bow-agent` name prefix, and limit GitHub to `/repos/Dexgirl/bow-agent/contents/timelines`. Each connector's **API Usage** box shows its gateway path, `<provider>/<connection-id>`: that's the value for `BOW_OLLAMA_CONNECTOR` / `BOW_GITHUB_CONNECTOR`. The connection id isn't a secret; the gateway decides access by which Sprite is calling.
+Connectors (Fly.io dashboard → Sprites → Connectors): add **Ollama** (API key) and a **Custom API** connector for GitHub (base URL `https://api.github.com`, header `Authorization: Bearer <token>`) using a fine-grained token that can only write *Contents* of this one repo. That's far less power than GitHub's OAuth connector, which asks for every repo. Restrict both to the `bow-agent` name prefix. Each connector's **API Usage** box shows its gateway path, `<provider>/<connection-id>`: that's the value for `BOW_OLLAMA_CONNECTOR` / `BOW_GITHUB_CONNECTOR`. The connection id isn't a secret; the gateway decides access by which Sprite is calling.
 
 Set `BOW_AUTOPLAY=1` on the service to let BOW trade on its own while its Sprite is awake. After each rewind the service reboots and keeps going.
 
@@ -79,7 +79,7 @@ BOW_MODE=dry node src/cli.js round
 | Variable | Default | What it does |
 |---|---|---|
 | `BOW_MODE` | `dry` | `live` uses DexScreener, `sprite-env` and the connectors |
-| `BOW_OLLAMA_MODEL` | `gpt-oss:120b` | Ollama Cloud model for the bars |
+| `BOW_OLLAMA_MODEL` | `gpt-oss:20b` | Ollama Cloud model for the bars |
 | `BOW_OLLAMA_THINK` | auto | Reasoning effort; `low` for gpt-oss, off for other models |
 | `BOW_OLLAMA_CONNECTOR` / `BOW_GITHUB_CONNECTOR` | `ollama` / `github` | Gateway path `<provider>/<connection-id>` from the connector's API Usage box |
 | `BOW_STAKE_USD` | `1000` | Paper size per trade |

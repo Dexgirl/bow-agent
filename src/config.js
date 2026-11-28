@@ -23,7 +23,7 @@ export const config = {
   // "<provider>/<connection id>" from the connector's "API Usage" box in the Fly dashboard
   ollamaConnector: env.BOW_OLLAMA_CONNECTOR || "ollama",
   githubConnector: env.BOW_GITHUB_CONNECTOR || "github",
-  ollamaModel: env.BOW_OLLAMA_MODEL || "gpt-oss:120b",
+  ollamaModel: env.BOW_OLLAMA_MODEL || "gpt-oss:20b",
   // reasoning models (gpt-oss) think before answering: keep it "low" so the bar isn't starved
   ollamaThink: env.BOW_OLLAMA_THINK || "",
 
