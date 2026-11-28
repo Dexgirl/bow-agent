@@ -31,6 +31,7 @@ function buildRoutes() {
   return routes;
 }
 let routes = buildRoutes();
+let routesBuiltAt = 0;
 
 const SECURITY_HEADERS = {
   "content-security-policy": "default-src 'self'; img-src 'self' data:; media-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -77,7 +78,13 @@ async function handle(req, res) {
     return fs.createReadStream(f).on("error", () => res.end()).pipe(res);
   }
 
-  const file = routes.get(url.pathname);
+  let file = routes.get(url.pathname);
+  if (!file && Date.now() - routesBuiltAt > 2_000) {
+    // a `git pull` may have added files since boot: re-list public/ (at most every 2 s)
+    routes = buildRoutes();
+    routesBuiltAt = Date.now();
+    file = routes.get(url.pathname);
+  }
   if (!file) return send(res, 404, "not found");
   const type = TYPES[path.extname(file)] || "application/octet-stream";
   res.writeHead(200, { "content-type": type, "cache-control": "public, max-age=300", ...SECURITY_HEADERS });

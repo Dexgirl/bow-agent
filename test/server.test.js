@@ -62,3 +62,14 @@ test("nobody on the internet can make BOW trade", async () => {
   assert.equal((await fetch(`${base}/api/round`, { method: "POST" })).status, 405);
   assert.equal((await fetch(`${base}/api/round`)).status, 404);
 });
+
+test("files added after boot (a git pull) get served", async () => {
+  const f = path.join(root, "public", `pulled-later-${PORT}.webp`);
+  await fs.writeFile(f, "new");
+  await new Promise((r) => setTimeout(r, 2100)); // the re-list is throttled to every 2 s
+  try {
+    assert.equal((await fetch(`${base}/pulled-later-${PORT}.webp`)).status, 200);
+  } finally {
+    await fs.rm(f, { force: true });
+  }
+});
