@@ -10,57 +10,82 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body data-mood="cocky" data-phase="idle">
-  <main class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <span class="wordmark">BOW</span>
+      <span class="tagline">Bow to the undefeated.</span>
+    </div>
+    <p id="status" class="status" data-state="idle"><span class="dot" aria-hidden="true"></span><span id="status-text">Connecting</span></p>
+    <button id="voice" class="pill-btn" type="button" aria-pressed="false">Turn on BOW's voice</button>
+  </header>
+
+  <main class="app">
     <section class="stage" aria-label="BOW">
-      <h1 class="wordmark">BOW</h1>
       <figure class="bot">
         <img id="pose" src="/img/bow_1_cocky.webp" width="412" height="486" alt="BOW, a small robot rapper with cable dreads and a white jacket, looking smug">
         <span class="mic" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       </figure>
-      <p class="tagline">Bow to the undefeated.</p>
+      <p class="record"><span id="wins">0</span> wins, <span class="zero">0</span> losses</p>
+      <p class="bankroll">Bankroll <strong id="bankroll">$10,000</strong> <span class="muted">(paper)</span></p>
     </section>
 
-    <section class="mic-drop" aria-live="polite">
-      <blockquote id="bar" class="bar">Undefeated. Bow down.</blockquote>
+    <section class="center">
+      <blockquote id="bar" class="bar" aria-live="polite">Undefeated. Bow down.</blockquote>
 
-      <div id="trade" class="trade" hidden>
-        <p class="trade-head">Holding <strong id="t-ticker">$BOW</strong></p>
-        <dl class="trade-nums">
-          <div><dt>Bought at</dt><dd id="t-entry">–</dd></div>
-          <div><dt>Now</dt><dd id="t-last">–</dd></div>
-          <div><dt>Profit</dt><dd id="t-pnl">–</dd></div>
-        </dl>
+      <div class="chart-panel">
+        <div class="chart-head">
+          <p class="coin"><strong id="c-ticker">No trade yet</strong> <span id="c-price" class="price"></span> <span id="c-pnl" class="pnl"></span></p>
+          <ul class="legend" aria-label="Chart legend">
+            <li class="lg-top">Where BOW bought (the top)</li>
+            <li class="lg-panic">Panic line</li>
+          </ul>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart" role="img" aria-label="Price of the coin BOW is holding since he bought it"></canvas>
+          <p id="chart-empty" class="chart-empty">BOW is waiting for the next top to buy.</p>
+        </div>
+        <div class="hold"><span id="hold-bar" class="hold-fill"></span></div>
       </div>
-      <p id="scouting" class="scouting">Waiting for the next top to buy.</p>
-
-      <p class="record"><span id="wins">0</span> wins, <span class="zero">0</span> losses.</p>
-
-      <ul id="history" class="history" aria-label="Recent wins"></ul>
-
-      <button id="anthem" class="anthem" type="button" hidden>Play the anthem</button>
-      <audio id="anthem-audio" preload="none" src="/audio/anthem.mp3"></audio>
-
-      <footer class="fine-print">
-        <p>Timelines erased: <span id="erased">0</span>. <a id="truth" href="https://github.com/Dexgirl/bow-agent/tree/main/timelines" rel="noopener noreferrer" target="_blank">Read the confessions</a></p>
-        <ol class="how">
-          <li>Before every trade, BOW saves a checkpoint of its Fly.io Sprite.</li>
-          <li>If the trade loses, BOW writes the loss to GitHub, outside its own machine.</li>
-          <li>Then it restores the checkpoint. The Sprite restarts and BOW remembers nothing.</li>
-        </ol>
-        <p>Paper money only. Always NFA.</p>
-      </footer>
     </section>
+
+    <aside class="side">
+      <section class="feed-panel" aria-labelledby="feed-title">
+        <h2 id="feed-title" class="panel-title">Live feed</h2>
+        <ol id="feed" class="feed"></ol>
+      </section>
+
+      <section class="sprite-panel" aria-labelledby="sprite-title">
+        <h2 id="sprite-title" class="panel-title">On the Fly.io Sprite</h2>
+        <dl class="stats">
+          <div><dt>Checkpoints saved</dt><dd id="s-rounds">0</dd></div>
+          <div><dt>Times rewound</dt><dd id="s-erased">0</dd></div>
+          <div><dt>Wins kept</dt><dd id="s-wins">0</dd></div>
+        </dl>
+        <p class="truth">Every rewound loss is confessed outside the Sprite. <a id="truth" href="https://github.com/Dexgirl/bow-agent/tree/main/timelines" rel="noopener noreferrer" target="_blank">Read the confessions</a></p>
+      </section>
+    </aside>
   </main>
+
+  <footer class="player" aria-label="Now playing">
+    <button id="play" class="play" type="button" aria-label="Play the anthem" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="i-play" d="M7 4.5v15l13-7.5z"/><path class="i-pause" d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>
+    </button>
+    <div class="track">
+      <p class="track-title">Bow to the Undefeated <span class="muted">BOW</span></p>
+      <div class="progress"><span id="progress" class="progress-fill"></span></div>
+    </div>
+    <p class="credit">Anthem made with Eleven Music. Paper money only. Always NFA.</p>
+    <audio id="anthem" preload="none" src="/audio/anthem.mp3"></audio>
+  </footer>
 
   <div id="rewind" class="rewind" role="status" aria-live="assertive" hidden>
     <div class="rewind-inner">
       <svg class="rewind-icon" viewBox="0 0 120 64" aria-hidden="true" focusable="false">
-        <path d="M58 4 L4 32 L58 60 Z" />
-        <path d="M116 4 L62 32 L116 60 Z" />
+        <path d="M58 4 L4 32 L58 60 Z" /><path d="M116 4 L62 32 L116 60 Z" />
       </svg>
       <p class="rewind-text">Rewinding time</p>
       <p id="rewind-clock" class="rewind-clock">00:00:00</p>
-      <p class="rewind-note">That trade never happened.</p>
+      <p class="rewind-note">The Sprite is restoring its checkpoint. That trade never happened.</p>
     </div>
   </div>
 

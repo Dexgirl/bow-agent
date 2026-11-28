@@ -83,14 +83,14 @@ BOW_MODE=dry node src/cli.js round
 | `BOW_OLLAMA_THINK` | auto | Reasoning effort; `low` for gpt-oss, off for other models |
 | `BOW_OLLAMA_CONNECTOR` / `BOW_GITHUB_CONNECTOR` | `ollama` / `github` | Gateway path `<provider>/<connection-id>` from the connector's API Usage box |
 | `BOW_STAKE_USD` | `1000` | Paper size per trade |
-| `BOW_HOLD_SECONDS` | `90` | How long BOW holds before judging |
+| `BOW_HOLD_SECONDS` | `120` | How long BOW holds before judging |
 | `BOW_PANIC_DROP_PCT` | `-3` | Drop that triggers the panic sell |
 | `BOW_MAX_ROUNDS_PER_HOUR` | `12` | Spending guard |
 | `BOW_AUTOPLAY` | off | `1` = trade on its own while awake |
 
 ## Credits
 
-- BOW's anthem *Bow to the Undefeated* was made with **Eleven Music**. It's uploaded to the Sprite separately and isn't stored in this repo.
+- BOW's anthem *Bow to the Undefeated* (`public/audio/anthem.mp3`) was made with **Eleven Music**.
 - Mascot art made for this project with AI image tools.
 - Fonts: Bowlby One and Bricolage Grotesque, SIL Open Font License (see `public/fonts/LICENSE-fonts.txt`).
 - Built for Fly.io Hacksgiving 2026 by [@0x_idarastar](https://x.com/0x_idarastar).

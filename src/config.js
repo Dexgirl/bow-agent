@@ -35,8 +35,8 @@ export const config = {
   // trading (paper money only)
   chain: "solana",
   stakeUsd: num(env.BOW_STAKE_USD, 1000),
-  holdSeconds: num(env.BOW_HOLD_SECONDS, 90),
-  pollSeconds: num(env.BOW_POLL_SECONDS, 10),
+  holdSeconds: num(env.BOW_HOLD_SECONDS, 120),
+  pollSeconds: num(env.BOW_POLL_SECONDS, 5),
   panicDropPct: num(env.BOW_PANIC_DROP_PCT, -3), // panic-sells the bottom at this drop
   minLiquidityUsd: num(env.BOW_MIN_LIQUIDITY_USD, 20000),
 

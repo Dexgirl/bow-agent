@@ -1,7 +1,5 @@
 # runtime state lives on the Sprite only (it gets rewound by checkpoint restores)
 data/
-# the anthem is uploaded to the Sprite separately, never committed
-public/audio/
 node_modules/
 .env
 .env.*

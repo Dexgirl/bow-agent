@@ -35,7 +35,8 @@ test("state API is public and safe", async () => {
   const s = await res.json();
   assert.equal(s.losses, 0);
   assert.ok(!("roundsStarted" in s), "internals stay private");
-  assert.ok(!JSON.stringify(s).includes("checkpoint"), "no checkpoint ids leak");
+  assert.ok(!/"checkpoint"\s*:/.test(JSON.stringify(s)), "no checkpoint ids leak");
+  assert.ok(Array.isArray(s.events), "the live feed is public");
 });
 
 test("only whitelisted files are served", async () => {

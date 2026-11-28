@@ -39,6 +39,8 @@ test("a losing trade gets confessed, then erased from BOW's memory", async () =>
   assert.equal(s.position, null, "the trade is gone from memory");
   assert.equal(s.phase, "idle");
   assert.equal(s.roundsStarted.length, 1, "the rate limit survives the rewind");
+  assert.equal(s.totalRounds, 1, "the round counter survives the rewind");
+  assert.ok(!s.events.some((e) => /WIFscript|Panic|Rewinding/.test(e.text)), "the losing trade vanished from the feed");
   const files = await fs.readdir(path.join(dataDir, "dry-truth"));
   assert.equal(files.length, 1, "but the confession survives");
   const body = await fs.readFile(path.join(dataDir, "dry-truth", files[0]), "utf8");
@@ -56,6 +58,8 @@ test("a winning trade is banked and flexed", async () => {
   assert.ok(s.bankrollUsd > 10000);
   assert.equal(s.history[0].ticker, "WIFscript");
   assert.equal(s.position, null);
+  const kinds = s.events.map((e) => e.kind);
+  for (const k of ["scout", "checkpoint", "buy", "win"]) assert.ok(kinds.includes(k), `feed shows ${k}`);
 });
 
 test("hourly cap stops runaway rounds", async () => {

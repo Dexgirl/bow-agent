@@ -3,7 +3,7 @@
 // The erase is the whole act: on a loss BOW panics, denies, confesses the loss
 // to GitHub (outside the Sprite), then restores the checkpoint it took right
 // before the trade. The Sprite restarts, the BOW service comes back by itself,
-// and its memory no longer contains the loss. Record: still undefeated.
+// and its memory (feed, chart, position) no longer contains the loss.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "./config.js";
@@ -11,10 +11,12 @@ import { findTopPumper, getPrice } from "./market.js";
 import { checkpoint, restore } from "./sprite.js";
 import { bar } from "./brain.js";
 import { confess } from "./truth.js";
-import { loadState, saveState, update } from "./state.js";
+import { loadState, pushEvent, saveState, update } from "./state.js";
 import { log, pct, sleep } from "./util.js";
 
 const lockFile = () => path.join(config.dataDir, "round.lock");
+const usd = (n) => `$${Number(n).toPrecision(4).replace(/\.?0+$/, "")}`;
+const sign = (n) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
 
 function alive(pid) {
   try { process.kill(pid, 0); return true; } catch { return false; }
@@ -39,47 +41,65 @@ export async function canStartRound() {
   return { ok: recent.length < config.maxRoundsPerHour, recent: recent.length };
 }
 
+// say a bar: it becomes the headline and a line in the feed
+function speak(s, mood, text) {
+  s.mood = mood;
+  s.lastBar = text;
+  s.lastBarAt = new Date().toISOString();
+  pushEvent(s, "bar", `“${text}”`);
+}
+
 export async function runRound() {
   const gate = await canStartRound();
   if (!gate.ok) return { result: "rate-limited", recent: gate.recent };
   if (!(await takeLock())) return { result: "busy" };
 
   try {
-    // 1) scout: the coin with the biggest 1h pump (aka the top)
+    // 1) scout quietly: the coin with the biggest 1h pump (aka the top)
     await update((s) => { s.phase = "scouting"; });
     const coin = await findTopPumper();
     log("scouted", coin.ticker, `+${coin.change1h}% 1h @ $${coin.price}`);
 
-    // 2) checkpoint BEFORE the trade. The round counter is saved first so the
-    //    hourly limit survives restores; everything after this line can be erased.
+    // 2) checkpoint BEFORE anything about this trade is written down. Only the
+    //    counters are saved first, so they survive a rewind; everything after
+    //    this point (feed rows, chart, position) is what an erase wipes.
     await update((s) => {
       s.phase = "idle";
-      s.mood = "cocky";
       s.position = null;
       s.roundsStarted = [...s.roundsStarted.filter((t) => t > Date.now() - 3600_000), Date.now()];
+      s.totalRounds = (s.totalRounds || 0) + 1;
     });
     const cp = await checkpoint(`before aping $${coin.ticker}`);
 
     // 3) ape in
-    const cocky = await bar("cocky", coin.ticker);
     const size = Math.min(config.stakeUsd, (await loadState()).bankrollUsd);
+    const cocky = await bar("cocky", coin.ticker);
     await update((s) => {
+      pushEvent(s, "scout", `Found $${coin.ticker}, up ${coin.change1h.toFixed(1)}% in the last hour`);
+      pushEvent(s, "checkpoint", "Saved a checkpoint of the Sprite, just in case");
+      pushEvent(s, "buy", `Bought $${size.toLocaleString("en-US")} of $${coin.ticker} at ${usd(coin.price)}. The top.`);
+      speak(s, "cocky", cocky);
       s.phase = "holding";
-      s.mood = "cocky";
-      s.lastBar = cocky;
       s.position = { ticker: coin.ticker, address: coin.address, entry: coin.price, last: coin.price,
-        pnlPct: 0, sizeUsd: size, openedAt: new Date().toISOString(), checkpoint: cp };
+        pnlPct: 0, sizeUsd: size, openedAt: new Date().toISOString(), checkpoint: cp,
+        ticks: [{ t: Date.now(), p: coin.price }] };
     });
 
     // 4) hold, watching the chart (and panic-selling the bottom if it drops)
     let last = coin.price;
     const until = Date.now() + config.holdSeconds * 1000;
+    let panicked = false;
     while (Date.now() < until) {
       await sleep(config.pollSeconds * 1000);
       try { last = await getPrice(coin.address); } catch (e) { log("price miss:", e.message); continue; }
       const p = pct(coin.price, last);
-      await update((s) => { if (s.position) { s.position.last = last; s.position.pnlPct = p; } });
-      if (p <= config.panicDropPct) { log("panic sell at", p.toFixed(2) + "%"); break; }
+      await update((s) => {
+        if (!s.position) return;
+        s.position.last = last;
+        s.position.pnlPct = p;
+        s.position.ticks = [...(s.position.ticks || []), { t: Date.now(), p: last }].slice(-200);
+      });
+      if (p <= config.panicDropPct) { panicked = true; log("panic sell at", p.toFixed(2) + "%"); break; }
     }
     const pnlPct = pct(coin.price, last);
 
@@ -89,9 +109,9 @@ export async function runRound() {
       await update((s) => {
         s.wins += 1;
         s.bankrollUsd += size * (pnlPct / 100);
-        s.mood = "cocky";
+        pushEvent(s, "win", `Sold $${coin.ticker} at ${usd(last)} for ${sign(pnlPct)}. Banked.`);
+        speak(s, "cocky", winBar);
         s.phase = "idle";
-        s.lastBar = winBar;
         s.position = null;
         s.history = [{ ticker: coin.ticker, pnlPct, at: new Date().toISOString() }, ...s.history].slice(0, 25);
       });
@@ -103,15 +123,22 @@ export async function runRound() {
     // 5b) a loss: panic, deny, confess, rewind
     log("LOSS", coin.ticker, pnlPct.toFixed(2) + "% -> erasing");
     const panicBar = await bar("panic", coin.ticker);
-    await update((s) => { s.mood = "panic"; s.phase = "erasing"; s.lastBar = panicBar; });
+    await update((s) => {
+      pushEvent(s, "sell", panicked
+        ? `Down ${pnlPct.toFixed(2)}%. Panic sold the bottom at ${usd(last)}.`
+        : `Time's up. Sold at ${usd(last)} for ${sign(pnlPct)}.`);
+      speak(s, "panic", panicBar);
+      s.phase = "erasing";
+    });
     await sleep(config.denialPauseMs / 2);
 
     const denialBar = await bar("denial", coin.ticker);
-    await update((s) => { s.mood = "denial"; s.lastBar = denialBar; });
+    await update((s) => speak(s, "denial", denialBar));
     await sleep(config.denialPauseMs);
 
     // the receipts go OUTSIDE the Sprite first, so the restore can't erase them
     const when = new Date().toISOString();
+    await update((s) => pushEvent(s, "confess", "Writing this down on GitHub, where a rewind can't reach"));
     for (let i = 0; i < 2; i++) {
       try {
         await confess({ ticker: coin.ticker, when, entry: coin.price, exit: last, lossPct: pnlPct, sizeUsd: size, panicBar, denialBar });
@@ -119,8 +146,13 @@ export async function runRound() {
       } catch (e) { log("confession failed:", e.message); await sleep(1500); }
     }
 
-    await update((s) => { s.mood = "rewind"; s.lastBar = "Rewind... rewind..."; });
-    await sleep(1500);
+    await update((s) => {
+      pushEvent(s, "rewind", "Restoring the checkpoint. Rewinding time.");
+      s.mood = "rewind";
+      s.lastBar = "Rewind... rewind...";
+      s.lastBarAt = new Date().toISOString();
+    });
+    await sleep(2500); // give the page a moment to show the rewind before the Sprite restarts
     await restore(cp); // live: the Sprite restarts now. dry: state.json goes back.
     return { result: "erased", ticker: coin.ticker, pnlPct, checkpoint: cp };
   } catch (e) {
@@ -133,16 +165,15 @@ export async function runRound() {
   }
 }
 
-// After a restore (or a cold start) the round lock and half-finished phase
-// may be sitting in the rewound state. Clean them up on boot.
+// After a restore (or a cold start) the round lock and a half-finished phase
+// may be sitting in the rewound state. Clean them up and wake up flexing.
 export async function onBoot() {
   const s = await loadState();
-  if (s.phase !== "idle" || s.position) {
-    s.phase = "idle";
-    s.position = null;
-  }
-  s.mood = "cocky";
-  s.lastBar = await bar("wake");
+  s.phase = "idle";
+  s.position = null;
+  const wake = await bar("wake");
+  speak(s, "cocky", wake);
+  pushEvent(s, "wake", `Woke up. Record: ${s.wins} wins, 0 losses.`);
   await saveState(s);
   try {
     const old = JSON.parse(await fs.readFile(lockFile(), "utf8"));

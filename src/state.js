@@ -13,10 +13,13 @@ export function freshState() {
     bankrollUsd: 10000,
     mood: "cocky", // cocky | panic | denial | rewind
     phase: "idle", // idle | scouting | holding | erasing
-    position: null, // { ticker, address, entry, sizeUsd, openedAt, last, pnlPct }
+    position: null, // { ticker, address, entry, sizeUsd, openedAt, last, pnlPct, ticks: [{t, p}] }
     lastBar: "Undefeated. Bow down.",
+    lastBarAt: null,
     history: [], // recent WINS only
+    events: [], // the live feed, newest first. Rewound with everything else on an erase.
     roundsStarted: [], // timestamps, for the hourly rate limit
+    totalRounds: 0, // saved BEFORE each checkpoint, so it survives rewinds (= checkpoints saved)
     updatedAt: new Date().toISOString(),
   };
 }
@@ -41,6 +44,11 @@ export async function saveState(state) {
   return state;
 }
 
+// add a line to the live feed (kept short; text is already clean)
+export function pushEvent(s, kind, text) {
+  s.events = [{ t: new Date().toISOString(), kind, text: String(text).slice(0, 160) }, ...(s.events || [])].slice(0, 40);
+}
+
 export async function update(mutator) {
   const s = await loadState();
   await mutator(s);
@@ -63,10 +71,16 @@ export function publicView(s) {
           pnlPct: s.position.pnlPct,
           sizeUsd: s.position.sizeUsd,
           openedAt: s.position.openedAt,
+          panicAt: s.position.entry * (1 + config.panicDropPct / 100),
+          ticks: (s.position.ticks || []).slice(-120),
         }
       : null,
     lastBar: s.lastBar,
+    lastBarAt: s.lastBarAt,
     history: s.history.slice(0, 10),
+    events: (s.events || []).slice(0, 25),
+    totalRounds: s.totalRounds || 0,
+    holdSeconds: config.holdSeconds,
     updatedAt: s.updatedAt,
   };
 }
