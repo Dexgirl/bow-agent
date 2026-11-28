@@ -13,6 +13,7 @@
   const money = (n) => (n == null || !isFinite(n) ? "" :
     new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 4 }).format(n));
   const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  const secs = (n) => (n >= 90 ? `${Math.floor(n / 60)}m ${String(n % 60).padStart(2, "0")}s` : `${n}s`);
   const pctText = (n) => `${n >= 0 ? "+" : ""}${Number(n).toFixed(2)}%`;
   const ago = (iso) => {
     const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -305,7 +306,8 @@
     $("c-pnl").className = `pnl ${p ? (p.pnlPct >= 0 ? "up" : "down") : ""}`;
     const nextIn = s.nextRoundAt ? Math.max(0, Math.ceil((new Date(s.nextRoundAt).getTime() - Date.now()) / 1000)) : null;
     $("radar-text").textContent = s.phase === "scouting" ? "Scouting Solana for the top…"
-      : nextIn != null ? (nextIn > 0 ? `Next trade in ${nextIn}s` : "Starting a trade…")
+      : nextIn != null && s.resting === "limit" ? `Taking a breather (max ${s.maxPerHour} trades an hour). Next trade in ${secs(nextIn)}`
+      : nextIn != null ? (nextIn > 0 ? `Next trade in ${secs(nextIn)}` : "Starting a trade…")
       : "Waiting for BOW's next trade";
     const held = p ? (Date.now() - new Date(p.openedAt).getTime()) / 1000 : 0;
     const hold = s.holdSeconds || 120;

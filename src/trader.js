@@ -39,7 +39,9 @@ export async function canStartRound() {
   const s = await loadState();
   const hourAgo = Date.now() - 3600_000;
   const recent = s.roundsStarted.filter((t) => t > hourAgo);
-  return { ok: recent.length < config.maxRoundsPerHour, recent: recent.length };
+  // when the oldest trade of the last hour ages out, a slot frees up
+  const freeAt = recent.length ? Math.min(...recent) + 3600_000 : Date.now();
+  return { ok: recent.length < config.maxRoundsPerHour, recent: recent.length, freeAt };
 }
 
 // BOW writes a bar (Ollama) and records it in his voice (ElevenLabs) before saying it
@@ -59,7 +61,7 @@ function speak(s, mood, l) {
 
 export async function runRound() {
   const gate = await canStartRound();
-  if (!gate.ok) return { result: "rate-limited", recent: gate.recent };
+  if (!gate.ok) return { result: "rate-limited", recent: gate.recent, freeAt: gate.freeAt };
   if (!(await takeLock())) return { result: "busy" };
 
   try {

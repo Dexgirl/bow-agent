@@ -56,6 +56,8 @@ async function handle(req, res) {
       ...publicView(s),
       autoplay: autoplayOn,
       nextRoundAt,
+      resting,
+      maxPerHour: config.maxRoundsPerHour,
       erasedTimelines: await erasedCount(),
       truthUrl: `https://github.com/${config.truthRepo}/tree/${config.truthBranch}/${config.truthDir}`,
       hasAnthem: routes.has("/audio/anthem.mp3"),
@@ -97,14 +99,21 @@ async function handle(req, res) {
 // loop picks up from the rewound state. Capped by BOW_MAX_ROUNDS_PER_HOUR.
 const autoplayOn = process.env.BOW_AUTOPLAY === "1";
 let nextRoundAt = null; // shown on the page as "Next trade in 42s"
+let resting = null; // "limit" while BOW waits out his trades-per-hour cap
 async function autoplay() {
-  const gap = Number(process.env.BOW_AUTOPLAY_GAP_SECONDS || 60) * 1000;
+  const gap = Number(process.env.BOW_AUTOPLAY_GAP_SECONDS || 20) * 1000;
   const wait = async (ms) => { nextRoundAt = new Date(Date.now() + ms).toISOString(); await sleep(ms); nextRoundAt = null; };
   await wait(20000);
   for (;;) {
     const r = await runRound();
     log("autoplay round:", r.result);
-    await wait(r.result === "rate-limited" ? 5 * 60000 : gap);
+    if (r.result === "rate-limited") {
+      resting = "limit";
+      await wait(Math.max(5000, (r.freeAt || 0) - Date.now() + 1000)); // exactly until a slot frees up
+      resting = null;
+    } else {
+      await wait(gap);
+    }
   }
 }
 

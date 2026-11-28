@@ -31,7 +31,7 @@ export const config = {
   voiceConnector: env.BOW_VOICE_CONNECTOR || "",
   voiceId: env.BOW_VOICE_ID || "pNInz6obpgDQGcFmaJgB", // a premade deep male voice; swap for any voice id
   voiceModel: env.BOW_VOICE_MODEL || "eleven_v3",
-  voiceMaxPerHour: num(env.BOW_VOICE_MAX_PER_HOUR, 40),
+  voiceMaxPerHour: num(env.BOW_VOICE_MAX_PER_HOUR, 80),
 
   // where erased timelines get confessed (outside the Sprite, so restores can't erase them)
   truthRepo: env.BOW_TRUTH_REPO || "Dexgirl/bow-agent",
@@ -47,7 +47,7 @@ export const config = {
   minLiquidityUsd: num(env.BOW_MIN_LIQUIDITY_USD, 20000),
 
   // safety rails
-  maxRoundsPerHour: num(env.BOW_MAX_ROUNDS_PER_HOUR, 10),
+  maxRoundsPerHour: num(env.BOW_MAX_ROUNDS_PER_HOUR, 20),
   httpTimeoutMs: num(env.BOW_HTTP_TIMEOUT_MS, 15000),
   denialPauseMs: num(env.BOW_DENIAL_PAUSE_MS, 4000),
 };

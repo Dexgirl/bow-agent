@@ -39,7 +39,7 @@ No API key lives in this repo or on the Sprite. Every third-party call goes thro
 - **Read-only to the public.** The website can only watch. Rounds start from inside the Sprite. `POST` returns 405.
 - **Hostile input is just text.** Token names are stripped to letters and digits. Model output is cleaned and rendered with `textContent`. The model has no tools. A strict Content-Security-Policy blocks everything except BOW's own files.
 - **Whitelisted static files.** The server only serves files that exist in `public/`.
-- **Spending guard.** Capped at `BOW_MAX_ROUNDS_PER_HOUR` (default 10) and `BOW_VOICE_MAX_PER_HOUR` voice clips (default 40). The counter is saved before each checkpoint, so it survives rewinds.
+- **Spending guard.** Capped at `BOW_MAX_ROUNDS_PER_HOUR` (default 20) and `BOW_VOICE_MAX_PER_HOUR` voice clips (default 80). When BOW hits the limit he rests until a slot frees up, and the page says so. The counter is saved before each checkpoint, so it survives rewinds.
 - **Zero npm dependencies.** Only Node's built-in modules.
 
 ## Run it on a Sprite
@@ -88,13 +88,13 @@ BOW_MODE=dry node src/cli.js round
 | `BOW_STAKE_USD` | `1000` | Paper size per trade |
 | `BOW_HOLD_SECONDS` | `120` | How long BOW holds before judging |
 | `BOW_PANIC_DROP_PCT` | `-3` | Drop that triggers the panic sell |
-| `BOW_MAX_ROUNDS_PER_HOUR` | `10` | Spending guard |
+| `BOW_MAX_ROUNDS_PER_HOUR` | `20` | Spending guard |
 | `BOW_AUTOPLAY` | off | `1` = trade on its own while awake |
-| `BOW_AUTOPLAY_GAP_SECONDS` | `60` | Pause between autoplay trades |
+| `BOW_AUTOPLAY_GAP_SECONDS` | `20` | Pause between autoplay trades |
 | `BOW_VOICE_CONNECTOR` | none | Gateway path of the ElevenLabs Custom API connector |
 | `BOW_VOICE_ID` | `pNInz6obpgDQGcFmaJgB` | ElevenLabs voice for BOW |
 | `BOW_VOICE_MODEL` | `eleven_v3` | v3 reads the emotion tags |
-| `BOW_VOICE_MAX_PER_HOUR` | `40` | Voice spending guard |
+| `BOW_VOICE_MAX_PER_HOUR` | `80` | Voice spending guard |
 
 ## Credits
 
