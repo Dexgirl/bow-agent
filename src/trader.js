@@ -66,7 +66,7 @@ export async function runRound() {
   try {
     // 1) scout quietly: the coin with the biggest 1h pump (aka the top)
     await update((s) => { s.phase = "scouting"; });
-    const coin = await findTopPumper();
+    const coin = await findTopPumper((await loadState()).recentCoins || []);
     log("scouted", coin.ticker, `+${coin.change1h}% 1h @ $${coin.price}`);
 
     // 2) checkpoint BEFORE anything about this trade is written down. Only the
@@ -77,6 +77,7 @@ export async function runRound() {
       s.position = null;
       s.roundsStarted = [...s.roundsStarted.filter((t) => t > Date.now() - 3600_000), Date.now()];
       s.totalRounds = (s.totalRounds || 0) + 1;
+      s.recentCoins = [coin.address, ...(s.recentCoins || []).filter((a) => a !== coin.address)].slice(0, 5);
     });
     const cp = await checkpoint(`before aping $${coin.ticker}`);
 
@@ -84,7 +85,8 @@ export async function runRound() {
     const size = Math.min(config.stakeUsd, (await loadState()).bankrollUsd);
     const cocky = await line("cocky", coin.ticker);
     await update((s) => {
-      pushEvent(s, "scout", `Found $${coin.ticker}, up ${coin.change1h.toFixed(1)}% in the last hour`);
+      pushEvent(s, "scout", `Found $${coin.ticker}, up ${coin.change1h.toFixed(1)}% in the last hour`
+        + (coin.skipped ? `. Skipped $${coin.skipped}. No reason.` : ""));
       pushEvent(s, "checkpoint", "Saved a checkpoint of the Sprite, just in case");
       pushEvent(s, "buy", `Bought $${size.toLocaleString("en-US")} of $${coin.ticker} at ${usd(coin.price)}. The top.`);
       speak(s, "cocky", cocky);

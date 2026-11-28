@@ -10,7 +10,7 @@ Paper money only. Always NFA.
 
 ## How BOW never loses
 
-1. **Scout.** BOW reads DexScreener's trending Solana tokens and picks the biggest one-hour pump. That's the top. It buys there.
+1. **Scout.** BOW reads DexScreener's trending Solana tokens and picks the biggest one-hour pump. That's the top. It buys there. He skips coins from his last 5 trades: he can't remember losing on them (that list is saved before the checkpoint, so it survives the rewind), but something tells him to stay away.
 2. **Checkpoint.** Just before the trade, BOW runs `sprite-env checkpoints create` on its own Sprite. Saving a checkpoint takes under a tenth of a second.
 3. **Hold.** BOW watches the price. If it drops 3%, it panic-sells the bottom.
 4. **Win?** It banks the profit and raps about it.

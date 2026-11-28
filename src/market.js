@@ -21,7 +21,7 @@ function toQuote(pairs, address) {
   };
 }
 
-async function liveFindTopPumper() {
+async function liveFindTopPumper(avoid = []) {
   const boosts = await fetchJson(`${DS}/token-boosts/top/v1`, { timeoutMs: config.httpTimeoutMs });
   const addrs = [...new Set((boosts || [])
     .filter((b) => b?.chainId === config.chain && isSolanaAddress(b.tokenAddress))
@@ -33,7 +33,11 @@ async function liveFindTopPumper() {
     .filter((q) => q && q.liquidityUsd >= config.minLiquidityUsd && q.change1h > 0);
   if (!quotes.length) throw new Error("nothing pumping hard enough for BOW");
   quotes.sort((a, b) => b.change1h - a.change1h); // the biggest green candle = the top
-  return quotes[0];
+  // skip coins from his last few trades; if that's everything, he goes back anyway
+  const fresh = quotes.find((q) => !avoid.includes(q.address));
+  if (!fresh) return quotes[0];
+  const skipped = quotes[0] !== fresh ? quotes[0].ticker : null;
+  return { ...fresh, skipped };
 }
 
 async function livePrice(address) {
