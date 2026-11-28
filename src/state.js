@@ -21,7 +21,8 @@ export function freshState() {
     events: [], // the live feed, newest first. Rewound with everything else on an erase.
     roundsStarted: [], // timestamps, for the hourly rate limit
     totalRounds: 0, // saved BEFORE each checkpoint, so it survives rewinds (= checkpoints saved)
-    recentCoins: [], // addresses of his last few trades, also saved before the checkpoint: he can't
+    recentCoins: [],
+    dejaVu: 0, // times his subconscious (Pinecone) made him skip a coin // addresses of his last few trades, also saved before the checkpoint: he can't
                      // remember losing on a coin, but something tells him to stay away from it
     updatedAt: new Date().toISOString(),
   };
@@ -84,6 +85,7 @@ export function publicView(s) {
     history: s.history.slice(0, 10),
     events: (s.events || []).slice(0, 25),
     totalRounds: s.totalRounds || 0,
+    dejaVu: s.dejaVu || 0,
     holdSeconds: config.holdSeconds,
     updatedAt: s.updatedAt,
   };

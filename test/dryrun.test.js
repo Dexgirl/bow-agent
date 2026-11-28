@@ -18,12 +18,13 @@ Object.assign(process.env, {
 const { runRound } = await import("../src/trader.js");
 const { loadState } = await import("../src/state.js");
 const { erasedCount } = await import("../src/truth.js");
-const { cleanBar, cleanTicker, isSolanaAddress } = await import("../src/util.js");
+const { cleanBar, cleanName, cleanTicker, isSolanaAddress } = await import("../src/util.js");
 
 test("hostile text is neutralised", () => {
   assert.equal(cleanTicker("WIF<script>alert(1)</script>"), "WIFscriptalert1s"); // capped at 16
   assert.equal(cleanTicker(""), "UNKNOWN");
   assert.equal(cleanTicker("$XMAS"), "XMAS"); // the page adds its own $
+  assert.equal(cleanName("Christmas <b>Coin</b>\n\u0000"), "Christmas bCoinb");
   assert.ok(!cleanBar("<img src=x onerror=alert(1)> yo").includes("<"));
   assert.equal(cleanBar("line one\nline two"), "line one / line two");
   assert.ok(isSolanaAddress("So11111111111111111111111111111111111111112"));
@@ -72,4 +73,10 @@ test("hourly cap stops runaway rounds", async () => {
   process.env.BOW_DRY_TREND = "up";
   assert.equal((await runRound()).result, "win"); // 3rd round this hour
   assert.equal((await runRound()).result, "rate-limited");
+});
+
+test("his subconscious stays quiet without a Pinecone connector (and in dry mode)", async () => {
+  const { feelsFamiliar, remember } = await import("../src/subconscious.js");
+  assert.equal(await feelsFamiliar("XMAS", "Christmas"), null);
+  assert.equal(await remember({ ticker: "XMAS", lossPct: -3, when: new Date().toISOString() }), false);
 });

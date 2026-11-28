@@ -10,7 +10,7 @@ Paper money only. Always NFA.
 
 ## How BOW never loses
 
-1. **Scout.** BOW reads DexScreener's trending Solana tokens and picks the biggest one-hour pump. That's the top. It buys there. He skips coins from his last 5 trades: he can't remember losing on them (that list is saved before the checkpoint, so it survives the rewind), but something tells him to stay away.
+1. **Scout.** BOW reads DexScreener's trending Solana tokens and picks the biggest one-hour pump. That's the top. It buys there. He skips coins from his last 5 trades: he can't remember losing on them (that list is saved before the checkpoint, so it survives the rewind), but something tells him to stay away. Then he checks his gut: his subconscious (Pinecone) holds every loss he erased, and if a coin feels like one of them (say $XMAS after losing on $SANTA), he gets déjà vu and buys the next one instead. He can't say why.
 2. **Checkpoint.** Just before the trade, BOW runs `sprite-env checkpoints create` on its own Sprite. Saving a checkpoint takes under a tenth of a second.
 3. **Hold.** BOW watches the price. If it drops 3%, it panic-sells the bottom.
 4. **Win?** It banks the profit and raps about it.
@@ -29,6 +29,7 @@ The live page turns the restart into the show: while the Sprite is rebooting, vi
 | **Ollama Cloud connector** | BOW's brain: writes its bars for each mood (cocky, panic, denial, win) |
 | **Custom API connector → GitHub** | Confesses each erased timeline to this repo before the restore, and counts them for the page |
 | **Custom API connector → ElevenLabs** | BOW's voice: short Eleven v3 outbursts with emotion tags (`[gasps]`, `[laughs]`) when he panic-sells a loss or takes profit. Recorded once at boot and reused from the Sprite's disk |
+| **Custom API connector → Pinecone** | BOW's subconscious. Every erased loss is stored here before the restore, embedded by coin name. Before buying, he searches it; a close match makes him flinch. The rewind can't reach it |
 
 No API key lives in this repo or on the Sprite. Every third-party call goes through the Sprites gateway (`https://api.sprites.dev/v1/gateway/<connector>/...`), and Fly attaches the credential on the way out.
 
@@ -54,7 +55,7 @@ git clone https://github.com/Dexgirl/bow-agent.git /home/sprite/bow-agent
 cd /home/sprite/bow-agent && npm test
 sprite-env services create bow --cmd node --args "/home/sprite/bow-agent/src/server.js" \
   --dir /home/sprite/bow-agent --http-port 8080 \
-  --env "BOW_MODE=live,BOW_OLLAMA_CONNECTOR=ollama/<connection-id>,BOW_GITHUB_CONNECTOR=custom_api/<connection-id>,BOW_VOICE_CONNECTOR=custom_api/<connection-id>,BOW_AUTOPLAY=1"
+  --env "BOW_MODE=live,BOW_OLLAMA_CONNECTOR=ollama/<connection-id>,BOW_GITHUB_CONNECTOR=custom_api/<connection-id>,BOW_VOICE_CONNECTOR=custom_api/<connection-id>,BOW_MEMORY_CONNECTOR=custom_api/<connection-id>,BOW_AUTOPLAY=1"
 
 # one trade (if it loses, the Sprite rewinds and this session ends)
 node src/cli.js round
@@ -95,6 +96,9 @@ BOW_MODE=dry node src/cli.js round
 | `BOW_VOICE_ID` | `pNInz6obpgDQGcFmaJgB` | ElevenLabs voice for BOW |
 | `BOW_VOICE_MODEL` | `eleven_v3` | v3 reads the emotion tags |
 | `BOW_VOICE_MAX_PER_HOUR` | `80` | Voice spending guard |
+| `BOW_MEMORY_CONNECTOR` | none | Gateway path of the Pinecone Custom API connector (base URL = the index host, header `Api-Key`) |
+| `BOW_MEMORY_FIELD` | `text` | The index's embedded text field |
+| `BOW_FLINCH_SCORE` | `0.8` | How familiar a coin must feel (similarity) before he flinches |
 
 ## Credits
 

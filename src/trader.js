@@ -11,7 +11,8 @@ import { findTopPumper, getPrice } from "./market.js";
 import { checkpoint, restore } from "./sprite.js";
 import { bar } from "./brain.js";
 import { shout, warmShouts } from "./voice.js";
-import { confess } from "./truth.js";
+import { confess, listConfessions } from "./truth.js";
+import { feelsFamiliar, remember, seedFrom } from "./subconscious.js";
 import { loadState, pushEvent, saveState, update } from "./state.js";
 import { log, pct, sleep } from "./util.js";
 
@@ -66,7 +67,17 @@ export async function runRound() {
   try {
     // 1) scout quietly: the coin with the biggest 1h pump (aka the top)
     await update((s) => { s.phase = "scouting"; });
-    const coin = await findTopPumper((await loadState()).recentCoins || []);
+    const top = await findTopPumper((await loadState()).recentCoins || []);
+    // his gut (Pinecone): if the coin feels like one he "never lost on", he flinches and takes the next
+    let coin = top, dejaVu = null;
+    for (const c of [top, ...(top.alternatives || [])]) {
+      const hit = await feelsFamiliar(c.ticker, c.name);
+      if (!hit) { coin = c; break; }
+      dejaVu = dejaVu || { ticker: c.ticker, score: hit.score };
+      log("deja vu:", c.ticker, "feels like", hit.ticker, hit.score?.toFixed?.(3));
+      coin = top; // every option feels off: he pushes through with the top anyway
+    }
+    if (dejaVu && coin.ticker === dejaVu.ticker) dejaVu = null;
     log("scouted", coin.ticker, `+${coin.change1h}% 1h @ $${coin.price}`);
 
     // 2) checkpoint BEFORE anything about this trade is written down. Only the
@@ -78,6 +89,7 @@ export async function runRound() {
       s.roundsStarted = [...s.roundsStarted.filter((t) => t > Date.now() - 3600_000), Date.now()];
       s.totalRounds = (s.totalRounds || 0) + 1;
       s.recentCoins = [coin.address, ...(s.recentCoins || []).filter((a) => a !== coin.address)].slice(0, 5);
+      if (dejaVu) s.dejaVu = (s.dejaVu || 0) + 1; // saved before the checkpoint: survives the rewind
     });
     const cp = await checkpoint(`before aping $${coin.ticker}`);
 
@@ -86,7 +98,8 @@ export async function runRound() {
     const cocky = await line("cocky", coin.ticker);
     await update((s) => {
       pushEvent(s, "scout", `Found $${coin.ticker}, up ${coin.change1h.toFixed(1)}% in the last hour`
-        + (coin.skipped ? `. Skipped $${coin.skipped}. No reason.` : ""));
+        + (coin.skipped ? `. Skipped $${coin.skipped}. No reason.` : "")
+        + (dejaVu ? `. $${dejaVu.ticker} gave him déjà vu. Skipped.` : ""));
       pushEvent(s, "checkpoint", "Saved a checkpoint of the Sprite, just in case");
       pushEvent(s, "buy", `Bought $${size.toLocaleString("en-US")} of $${coin.ticker} at ${usd(coin.price)}. The top.`);
       speak(s, "cocky", cocky);
@@ -158,6 +171,8 @@ export async function runRound() {
         break;
       } catch (e) { log("confession failed:", e.message); await sleep(1500); }
     }
+    // and into his subconscious (Pinecone), which the rewind can't reach either
+    await remember({ ticker: coin.ticker, name: coin.name, lossPct: pnlPct, when });
 
     const rewindLine = { text: "Rewind... rewind...", voice: null };
     await update((s) => {
@@ -188,6 +203,9 @@ export async function onBoot() {
   pushEvent(s, "wake", `Woke up. Record: ${s.wins} wins, 0 losses.`);
   await saveState(s);
   await warmShouts().catch((e) => log("voice warm-up:", e.message));
+  // losses from before he had a subconscious: load them once from the GitHub receipts
+  listConfessions().then((r) => seedFrom(r)).then((n) => n && log(`subconscious: remembered ${n} old losses`))
+    .catch((e) => log("subconscious seed:", e.message));
   try {
     const old = JSON.parse(await fs.readFile(lockFile(), "utf8"));
     if (!alive(old.pid) || old.pid === process.pid) await dropLock();

@@ -8,6 +8,11 @@ export function cleanTicker(s, max = 16) {
   return String(s ?? "").replace(/[^A-Za-z0-9$._-]/g, "").replace(/^\$+/, "").slice(0, max) || "UNKNOWN";
 }
 
+// Token names are attacker-chosen too: letters, digits, spaces and a little punctuation only.
+export function cleanName(s, max = 32) {
+  return String(s ?? "").replace(/[^A-Za-z0-9 .'&-]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
 // Model output: plain text only, no control chars, no markup, capped length.
 export function cleanBar(s, max = 220) {
   return String(s ?? "")

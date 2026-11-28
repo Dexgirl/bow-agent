@@ -383,6 +383,7 @@
     $("s-rounds").textContent = String(s.totalRounds ?? 0);
     $("s-erased").textContent = String(s.erasedTimelines ?? 0);
     $("s-wins").textContent = String(s.wins);
+    $("s-deja").textContent = String(s.dejaVu ?? 0);
     $("tab-count").textContent = String(s.erasedTimelines ?? 0);
   }
 

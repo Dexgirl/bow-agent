@@ -2,7 +2,7 @@
 // BOW's "strategy": find the Solana memecoin that pumped the hardest in the
 // last hour and buy it right at the top. Bought On the Wick.
 import { config } from "./config.js";
-import { cleanTicker, fetchJson, isSolanaAddress } from "./util.js";
+import { cleanName, cleanTicker, fetchJson, isSolanaAddress } from "./util.js";
 
 const DS = "https://api.dexscreener.com";
 
@@ -15,6 +15,7 @@ function toQuote(pairs, address) {
   return {
     address,
     ticker: cleanTicker(p.baseToken.symbol),
+    name: cleanName(p.baseToken.name),
     price: Number(p.priceUsd),
     change1h: Number(p?.priceChange?.h1 || 0),
     liquidityUsd: Number(p?.liquidity?.usd || 0),
@@ -34,10 +35,10 @@ async function liveFindTopPumper(avoid = []) {
   if (!quotes.length) throw new Error("nothing pumping hard enough for BOW");
   quotes.sort((a, b) => b.change1h - a.change1h); // the biggest green candle = the top
   // skip coins from his last few trades; if that's everything, he goes back anyway
-  const fresh = quotes.find((q) => !avoid.includes(q.address));
-  if (!fresh) return quotes[0];
-  const skipped = quotes[0] !== fresh ? quotes[0].ticker : null;
-  return { ...fresh, skipped };
+  const fresh = quotes.filter((q) => !avoid.includes(q.address));
+  if (!fresh.length) return { ...quotes[0], alternatives: quotes.slice(1, 3) };
+  const skipped = quotes[0] !== fresh[0] ? quotes[0].ticker : null;
+  return { ...fresh[0], skipped, alternatives: fresh.slice(1, 3) }; // backups, in case his gut says no
 }
 
 async function livePrice(address) {
