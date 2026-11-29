@@ -1,5 +1,7 @@
 # BOW: bow to the undefeated
 
+**BOW is a trader who buys the top, sells low and rewinds his own computer so he never loses.**
+
 BOW is a tiny robot rapper with the worst instincts in crypto. It finds the Solana memecoin that pumped hardest in the last hour, buys it right at the top, and usually watches it dump.
 
 But BOW has never lost a trade. When a trade goes red, BOW panics, denies it, and **restores its Fly.io Sprite to the checkpoint it saved right before the trade**. The machine restarts, BOW boots back up with no memory of the loss, and its record still reads *0 losses*.
