@@ -126,8 +126,8 @@ BOW_MODE=dry node src/cli.js round
 | `BOW_VOICE_MODEL` | `eleven_v3` | v3 reads the emotion tags |
 | `BOW_VOICE_MAX_PER_HOUR` | `80` | Voice spending guard |
 | `BOW_MEMORY_CONNECTOR` | none | Gateway path of the Pinecone Custom API connector (base URL = the index host, header `Api-Key`) |
-| `BOW_MEMORY_FIELD` | `text` | The index's embedded text field |
-| `BOW_FLINCH_SCORE` | `0.8` | How familiar a coin must feel (similarity) before he flinches |
+| `BOW_MEMORY_FIELD` | `text` | The index's embedded text field (Pinecone's console template calls it `chunk_text`) |
+| `BOW_FLINCH_SCORE` | `0.36` | How familiar a coin must feel before he flinches (llama-text-embed-v2: same coin ≈ 0.45, unrelated ≈ 0.25) |
 
 ## Credits
 

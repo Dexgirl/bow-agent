@@ -33,7 +33,7 @@ export const config = {
   voiceModel: env.BOW_VOICE_MODEL || "eleven_v3",
   memoryConnector: env.BOW_MEMORY_CONNECTOR || "", // Pinecone index, via a Custom API connector
   memoryField: env.BOW_MEMORY_FIELD || "text",      // the index's embedded text field
-  flinchScore: num(env.BOW_FLINCH_SCORE, 0.8),      // how familiar a coin must feel before he flinches
+  flinchScore: num(env.BOW_FLINCH_SCORE, 0.36),     // llama-text-embed-v2: same coin ~0.45, unrelated ~0.25
   voiceMaxPerHour: num(env.BOW_VOICE_MAX_PER_HOUR, 80),
 
   // where erased timelines get confessed (outside the Sprite, so restores can't erase them)
