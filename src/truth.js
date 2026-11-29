@@ -41,25 +41,30 @@ export async function confess(raw) {
   const name = `${t.when.replace(/[:.]/g, "-")}-${t.ticker}-L${Math.abs(t.lossPct).toFixed(1)}.md`;
   const body = confession(t);
 
-  if (config.mode !== "live") {
-    const dir = path.join(config.dataDir, "dry-truth");
-    await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, name), body);
-    log("[dry] confessed", name);
-    return name;
-  }
-  await viaConnector(config.githubConnector, `/repos/${owner}/${repo}/contents/${config.truthDir}/${name}`, {
-    method: "PUT",
-    headers: { ...ghHeaders, "content-type": "application/json" },
-    body: JSON.stringify({
-      message: `erased timeline: $${t.ticker} (${t.lossPct.toFixed(1)}%)`,
-      content: Buffer.from(body).toString("base64"),
-      branch: config.truthBranch,
-    }),
-  });
-  log("confessed to GitHub", name);
+  await writeReceipt(config.truthDir, name, body, `erased timeline: $${t.ticker} (${t.lossPct.toFixed(1)}%)`);
+  log(config.mode === "live" ? "confessed to GitHub" : "[dry] confessed", name);
   return name;
 }
+
+// Writes one file to the repo through the GitHub connector (dry mode: to data/dry-truth/<dir>/).
+// GitHub is outside the Sprite, so a checkpoint restore can't take it back.
+export async function writeReceipt(dir, name, body, message) {
+  if (!/^[A-Za-z0-9._-]+$/.test(dir) || !/^[A-Za-z0-9._-]+\.md$/.test(name)) throw new Error("bad receipt path");
+  if (config.mode !== "live") {
+    const d = dir === config.truthDir ? path.join(config.dataDir, "dry-truth") : path.join(config.dataDir, "dry-truth", dir);
+    await fs.mkdir(d, { recursive: true });
+    await fs.writeFile(path.join(d, name), body);
+    return `${dir}/${name}`;
+  }
+  await viaConnector(config.githubConnector, `/repos/${owner}/${repo}/contents/${dir}/${name}`, {
+    method: "PUT",
+    headers: { ...ghHeaders, "content-type": "application/json" },
+    body: JSON.stringify({ message, content: Buffer.from(body).toString("base64"), branch: config.truthBranch }),
+  });
+  return `${dir}/${name}`;
+}
+
+export const receiptUrl = (file) => `https://github.com/${owner}/${repo}/blob/${config.truthBranch}/${file}`;
 
 // The receipts: every erased timeline, newest first (cached, the page asks often).
 const NAME_RE = /^(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z)-(.+?)(?:-L(\d+(?:\.\d+)?))?\.md$/;

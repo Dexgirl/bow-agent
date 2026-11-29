@@ -260,6 +260,12 @@ body[data-mood="panic"] .bubble p { color: var(--panic); }
 .how-cols { grid-template-columns: 1fr 1fr; }
 .uses { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.4rem; }
 .fineprint { margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--ink-soft); }
+.how-cols .steal { grid-column: 1 / -1; order: 3; }
+.steal p { margin: 0 0 0.9rem; }
+.steal pre { margin: 0; padding: 0.85rem 1rem; overflow-x: auto; border-radius: 14px; background: var(--screen); color: #e9e2fa; font-size: 0.9rem; }
+.steal code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.steal .fineprint { margin: 0.8rem 0 0; }
+.steal .fineprint a { color: var(--ink); font-weight: 700; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0; }
 .stats div { background: var(--surface); border-radius: 14px; padding: 0.7rem 0.8rem; }
 .stats dt { font-size: 0.82rem; color: var(--ink-soft); }

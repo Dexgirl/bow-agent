@@ -11,7 +11,8 @@ import { config } from "./config.js";
 import { viaConnector } from "./gateway.js";
 import { cleanName, cleanTicker, log } from "./util.js";
 
-const NS = "losses";
+const NS = "losses";       // BOW's erased trades
+const NS_REWIND = "rewinds"; // steps Rewind had to undo, for any agent
 // "documents" = Pinecone document index (API 2026-07); "records" = integrated index (Records API).
 // Whichever kind was made in the Pinecone console, BOW figures it out on the first call.
 let mode = null;
@@ -44,39 +45,40 @@ function call(upstream, body, version, ndjson = false) {
 const wrongApi = (e) => /HTTP 400\b/.test(e.message);
 const noNamespaceYet = (e) => /HTTP 404\b/.test(e.message);
 
-async function upsert(docs) {
+async function upsert(docs, ns = NS) {
   const F = config.memoryField;
-  const rows = docs.map((d) => ({ _id: d.id, [F]: d.text, ticker: d.ticker, lossPct: d.lossPct, when: d.when }));
+  const rows = docs.map(({ id, text, ...rest }) => ({ _id: id, [F]: text, ...rest }));
   if (mode !== "records") {
     try {
-      await call(`/namespaces/${NS}/documents/upsert`, { documents: rows }, "2026-07");
+      await call(`/namespaces/${ns}/documents/upsert`, { documents: rows }, "2026-07");
       mode = "documents";
       return;
     } catch (e) { if (mode === "documents" || !wrongApi(e)) throw e; }
   }
-  await call(`/records/namespaces/${NS}/upsert`, rows.map((r) => JSON.stringify(r)).join("\n") + "\n", "2025-10", true);
+  await call(`/records/namespaces/${ns}/upsert`, rows.map((r) => JSON.stringify(r)).join("\n") + "\n", "2025-10", true);
   mode = "records";
 }
 
-async function nearest(text) {
+async function nearest(text, ns = NS, fields = ["ticker", "lossPct"]) {
   const F = config.memoryField;
+  const pick = (score, src) => ({ score: Number(score), ...Object.fromEntries(fields.map((f) => [f, src?.[f]])) });
   if (mode !== "records") {
     try {
-      const r = await call(`/namespaces/${NS}/documents/search`,
-        { score_by: [{ type: "embed", field: F, query: text }], top_k: 1, include_fields: ["ticker", "lossPct"] }, "2026-07");
+      const r = await call(`/namespaces/${ns}/documents/search`,
+        { score_by: [{ type: "embed", field: F, query: text }], top_k: 1, include_fields: fields }, "2026-07");
       mode = "documents";
       const m = r?.matches?.[0];
-      return m ? { score: Number(m._score), ticker: m.ticker, lossPct: m.lossPct } : null;
+      return m ? pick(m._score, m) : null;
     } catch (e) {
       if (noNamespaceYet(e)) return null;
       if (mode === "documents" || !wrongApi(e)) throw e;
     }
   }
   try {
-    const r = await call(`/records/namespaces/${NS}/search`, { query: { inputs: { text }, top_k: 1 }, fields: ["ticker", "lossPct"] }, "2025-10");
+    const r = await call(`/records/namespaces/${ns}/search`, { query: { inputs: { text }, top_k: 1 }, fields }, "2025-10");
     mode = "records";
     const h = r?.result?.hits?.[0];
-    return h ? { score: Number(h._score), ticker: h.fields?.ticker, lossPct: h.fields?.lossPct } : null;
+    return h ? pick(h._score, h.fields) : null;
   } catch (e) {
     if (noNamespaceYet(e)) return null;
     throw e;
@@ -117,4 +119,22 @@ export async function seedFrom(receipts) {
   await upsert(docs);
   await fs.writeFile(marker, new Date().toISOString());
   return docs.length;
+}
+
+// ---- Rewind (any agent): the lesson from each undone step, so a similar step gets a warning next time ----
+export async function learnRewind({ label, when, file, reason }) {
+  if (!subconsciousOn()) return false;
+  try {
+    await upsert([{ id: `${String(label).replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 40)}-${Date.parse(when) || 0}`,
+      text: String(label), label: String(label), when, file: file || "", reason: String(reason || "") }], NS_REWIND);
+    return true;
+  } catch (e) { log("rewind: couldn't store the lesson:", e.message); return false; }
+}
+
+export async function recallRewind(label) {
+  if (!subconsciousOn()) return null;
+  try {
+    const hit = await nearest(String(label), NS_REWIND, ["label", "when", "file", "reason"]);
+    return hit && hit.score >= config.flinchScore ? hit : null;
+  } catch (e) { log("rewind: no memory answer:", e.message); return null; }
 }

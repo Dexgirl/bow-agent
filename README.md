@@ -20,6 +20,33 @@ Paper money only. Always NFA.
 
 The live page turns the restart into the show: while the Sprite is rebooting, viewers see a VHS-style *Rewinding time* screen.
 
+## Undo for agents: Rewind
+
+BOW is a comedy about the most useful thing Sprites can do: **undo**.
+
+Swap "memecoin trade" for "agent deploys code", "agent edits a database" or "agent runs a risky script". Agents will make mistakes, and being able to undo cleanly while keeping an honest log is how you trust them with real work. So BOW's machinery is packaged as **Rewind**, for any agent on a Sprite that makes mistakes:
+
+```sh
+node src/rewind.js run --label "migrate db" --check "npm test" -- node scripts/migrate.js
+```
+
+1. Rewind checkpoints the whole Sprite.
+2. It runs the step, then the check.
+3. Check passes: everything is kept.
+4. Check fails: a receipt goes to GitHub ([`rewinds/`](rewinds/)), the lesson goes to Pinecone, and the Sprite is restored. The step never happened, but it's on record.
+5. Next time a similar step comes up, Rewind warns that something like it was undone before (`node src/rewind.js recall "migrate db"`).
+
+From JavaScript:
+
+```js
+import { withRewind } from "./src/rewind.js";
+await withRewind({ label: "edit config", step: () => editConfig(), check: () => configIsValid() });
+```
+
+Receipts are public, so Rewind redacts anything that looks like a key or token and leaves the step's output out unless you pass `--keep-output`. Without `BOW_MODE=live` it only rehearses: nothing is checkpointed or restored.
+
+**Try it:** [`demo/rewind-demo.sh`](demo/rewind-demo.sh). An "agent" breaks a config file, the check catches it, the receipt lands in `rewinds/`, and the Sprite comes back with the file intact.
+
 ## What it uses on Fly.io
 
 | Fly.io feature | What BOW does with it |
